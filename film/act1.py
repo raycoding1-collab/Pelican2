@@ -92,7 +92,7 @@ def S07(c):
         p.update(pitch=33+4*sg, head=V(.155, 0, .90+.035*sg-.03*float(smooth(f, 64, 100))), hpitch=-30+8*sg-7*float(smooth(f, 62, 96)), neck0=1.3, wingL='slump', wingR='slump', ruffle=.30+.10*math.sin(f*1.9)*shiver, hyaw=-4., gpitch=-16.)
         p['hip'] = p['hip']-V(0, 0, .045); p['lidL'] = max(p['lidL'], .46); p['lidR'] = max(p['lidR'], .46); BM, st = parked()
         return dict(pose=p, root=M, wind=V(-1., -.7, 0), bike=BM, steer=st, crab=dict(out=0.), floor=.03)
-    c.actor(fn); snowcap(c, fn, H['M']['snow']); bikesnow(c, H['M']['snow'])
+    c.actor(fn); snowcap(c, fn, H['M']['snow']); bikesnow(c, H['M']['snow']); eb = c.A.ob['eye'].data.materials[0].node_tree.nodes['Principled BSDF']; eb.inputs['Coat Weight'].default_value = .22; eb.inputs['Specular IOR Level'].default_value = .1      # lamplit snow mirrored in the cornea made him look blind
     Cam(46, 2.4).bake(c.fr, moving(V(11.9, -3.65, 1.02), V(10.95, -2.72, .98), 120), lambda f: V(8.05, .42, lerp(.92, .84, smooth(f, 1, 120))), shake=.3, focus=lambda f: V(7.95, .25, .85))
     snowfall(c.fr, V(8.5, -.8, 1.8), (8, 7, 4.6), 5200, (-.35, .15, -.85), (.0035, .010), .22, emit=.02)
     snowfall(c.fr, V(-2, 0, 4), (18, 26, 11), 9000, (-.35, .15, -.85), (.008, .018), .3, 9, emit=.02)

@@ -4,13 +4,15 @@ from core import *
 from core import _hash2
 
 # ---------------------------------------------------------------- sky (all shader: infinite resolution at 4K)
-def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., disc_size=.9999, clouds=None, stars=None, strength=1., low=None, curve=.45, sat_mist=None):
+def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., disc_size=.9999, clouds=None, stars=None, strength=1., low=None, curve=.45, sat_mist=None, warm=None):
     """clouds: list of dict(scale, cover, soft, col, shade, height, detail, stretch, drift, seed, edge)"""
     w = bpy.data.worlds.new('sky'); scene().world = w; w.use_nodes = True; nt = NT(w.node_tree); bg = w.node_tree.nodes['Background']
     d = nt.tc('Generated'); d = nt.vm('NORMALIZE', d); x, y, z = nt.sep(d); sd = nrm(sun_dir); ca = nt.m('MAXIMUM', nt.vm('DOT_PRODUCT', d, tuple(sd)), 0.)
     h = nt.m('POWER', nt.m('MAXIMUM', z, 0.), curve); col = nt.mix(h, hor, zen)
     if low is not None: col = nt.mix(nt.rng(z, -.02, .0, 1., 0.), col, low)
-    g1 = nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow), glow); band = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('ABSOLUTE', z), -5.)); g2 = nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow*9), glow*1.3)
+    wn = None
+    if warm: wn = w.node_tree.nodes.new('ShaderNodeValue'); wn.name = 'warm'; anim_socket(w.node_tree, 'nodes["warm"].outputs[0].default_value', *warm['key']); glow = nt.m('ADD', glow, nt.m('MULTIPLY', wn.outputs[0], warm['glow']))
+    g1 = nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow), glow); band = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('ABSOLUTE', z), -5.)); g2 = nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow*9), 1.3), glow)
     g = nt.m('ADD', nt.m('MULTIPLY', g1, nt.m('ADD', .35, band)), g2); col = nt.mix(1., col, nt.vm('SCALE', sun_col, scale=g), 'ADD')
     if stars:
         st = stars; acc = None
@@ -31,10 +33,34 @@ def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., 
         f = nt.noise(P, sc, c.get('detail', 9.), c.get('rough', .56)); off = tuple(np.array([sd[0], sd[1], 0])*c.get('soff', .22)/sc/max(.35, np.linalg.norm(sd[:2]))); f2 = nt.noise(nt.vm('ADD', P, off), sc, 5., c.get('rough', .56))
         cv = c['cover']; dn = nt.rng(f, 1-cv, 1-cv+c['soft'], 0., 1., True); sh = nt.rng(nt.m('SUBTRACT', f2, f), -.10, .10); body = nt.rng(f, 1-cv, 1-cv+c['soft']*2.2)
         ed = nt.m('MULTIPLY', nt.m('POWER', ca, c.get('edge_pow', 5.)), nt.m('SUBTRACT', 1., nt.m('MULTIPLY', body, .85)))
-        cc = nt.mix(nt.m('MULTIPLY', nt.m('ADD', nt.m('MULTIPLY', sh, .65), nt.m('MULTIPLY', body, .45)), 1.), c['col'], c['shade']); cc = nt.mix(1., cc, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', ed, c.get('edge', 1.5))), 'ADD')
+        eg = c.get('edge', 1.5) if wn is None else nt.m('ADD', c.get('edge', 1.5), nt.m('MULTIPLY', wn.outputs[0], warm['edge']))
+        cc = nt.mix(nt.m('MULTIPLY', nt.m('ADD', nt.m('MULTIPLY', sh, .65), nt.m('MULTIPLY', body, .45)), 1.), c['col'], c['shade']); cc = nt.mix(1., cc, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', ed, eg)), 'ADD')
         a = nt.m('MULTIPLY', dn, nt.m('MULTIPLY', nt.rng(z, c.get('z0', .005), c.get('z1', .10), 0., 1., True), c.get('alpha', 1.))); col = nt.mix(a, col, cc)
     if disc: col = nt.vm('ADD', col, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', nt.rng(nt.vm('DOT_PRODUCT', d, tuple(sd)), disc_size, disc_size+(1-disc_size)*.35, 0., 1., True), disc)))
     nt.set(bg.inputs[0], col); bg.inputs[1].default_value = strength; w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 512; return w
+def bake_sky(w=4096, spp=2):
+    """The camera always sees the exact procedural sky. Light bouncing around the scene looks the sky up in a picture of it
+    (4096 px panorama made here from the very same shader) instead of recomputing all the cloud noise for every bounce."""
+    import tempfile, os
+    wd = scene().world; t = wd.node_tree if wd and wd.use_nodes else None
+    if t is None or not wd.name.startswith('sky'): return False
+    bg = t.nodes['Background']; SP, WP = 'nodes["Background"].inputs[1].default_value', 'nodes["warm"].outputs[0].default_value'; cur = {q.data_path: q for q in t.animation_data.action.fcurves} if t.animation_data else {}
+    if set(cur)-{SP, WP}: return False
+    for q in cur.values(): q.mute = True
+    st0 = bg.inputs[1].default_value; bg.inputs[1].default_value = 1.; out = next(n for n in t.nodes if n.type == 'OUTPUT_WORLD'); starry = any(n.type == 'TEX_VORONOI' for n in t.nodes)
+    sc = bpy.data.scenes.new('skybake'); sc.world = wd; cd = bpy.data.cameras.new('pano'); cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'; co = bpy.data.objects.new('pano', cd); sc.collection.objects.link(co); sc.camera = co
+    co.matrix_world = mathutils.Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = w, w//2; r.use_motion_blur = False; r.use_compositing = r.use_sequencer = False
+    c = sc.cycles; c.device = 'CPU'; c.samples = spp; c.use_adaptive_sampling = c.use_denoising = False; c.pixel_filter_type = 'BOX'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; r.image_settings.color_mode = 'RGB'; sc.view_settings.view_transform = 'Standard'
+    nt = NT(t); tmp = tempfile.mkdtemp(); E = []
+    for v in ((0., 1.) if WP in cur else (None,)):                    # the sky is linear in 'warm': two pictures cover every state
+        if v is not None: t.nodes['warm'].outputs[0].default_value = v
+        r.filepath = os.path.join(tmp, f'sky{v}.exr'); bpy.ops.render.render(write_still=True, scene=sc.name); im = bpy.data.images.load(r.filepath); im.colorspace_settings.name = 'Linear Rec.709'; im.pack(); os.remove(r.filepath); e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = im; E.append(e.outputs[0])
+    os.rmdir(tmp); bpy.data.scenes.remove(sc); bpy.data.objects.remove(co); b2 = t.nodes.new('ShaderNodeBackground'); t.links.new(E[0] if len(E) == 1 else nt.mix(t.nodes['warm'].outputs[0], E[0], E[1]), b2.inputs[0]); b2.inputs[1].default_value = bg.inputs[1].default_value = st0
+    if SP in cur: k_ = [tuple(p.co) for p in cur[SP].keyframe_points]; anim_socket(t, f'nodes["{b2.name}"].inputs[1].default_value', [a for a, _ in k_], [b for _, b in k_])
+    for q in t.animation_data.action.fcurves if cur else (): q.mute = False
+    lp = t.nodes.new('ShaderNodeLightPath')
+    k = nt.m('MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray']) if starry else lp.outputs['Is Camera Ray']          # mirror of stars on the salt flat: exact as well
+    mx = nt.n('ShaderNodeMixShader', None, i0=k, i1=b2.outputs[0], i2=bg.outputs[0]); t.links.new(mx.outputs[0], out.inputs['Surface']); return True
 def sun(direction, energy, color, angle=.7):
     l = bpy.data.lights.new('sun', 'SUN'); l.energy = energy; l.color = color; l.angle = D(angle); o = link(bpy.data.objects.new('sun', l)); o.rotation_euler = mathutils.Vector(nrm(direction).tolist()).to_track_quat('Z', 'Y').to_euler(); return o
 def lamp(p, e, col, r=.05, kind='POINT', tgt=None, size=1., spot=45., blend=.5):
@@ -79,7 +105,7 @@ def follow(st, frames, off, e, col, tgt, size=.8):
         M = st(f); a, b = rig.xf(M, np.array([off, tgt], float)); q = mathutils.Vector((b-a).tolist()).to_track_quat('-Z', 'Y').to_matrix(); K = np.eye(4); K[:3, :3] = np.array(q); K[:3, 3] = a; Ms.append(K)
     rig.key_matrix(o, frames, Ms); return o
 def anim_light(o, frames, vals):
-    l = o.data; l.animation_data_create().action = bpy.data.actions.new('le'); q = l.animation_data.action.fcurves.new('energy'); q.keyframe_points.add(len(frames)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(frames, float), np.asarray(vals, float)], 1).ravel()); q.update(); l.animation_data.action_slot = l.animation_data.action.slots[0]
+    l = o.data; l.animation_data_create().action = bpy.data.actions.new('le'); q = l.animation_data.action.fcurves.new('energy'); q.keyframe_points.add(len(frames)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(frames, float), np.asarray(vals, float)], 1).ravel()); [setattr(k_, 'interpolation', 'LINEAR') for k_ in q.keyframe_points]; q.update(); l.animation_data.action_slot = l.animation_data.action.slots[0]
 def anim_socket(tree, sock_path, frames, vals):
     if not tree.animation_data: tree.animation_data_create()
     if not tree.animation_data.action: tree.animation_data.action = bpy.data.actions.new('ns')

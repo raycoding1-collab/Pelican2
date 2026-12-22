@@ -17,4 +17,16 @@ for g in (k-.25, k, k+.25):
     for T in [m.node_tree for m in bpy.data.materials if m.use_nodes]+[s.world.node_tree]:
         if T.animation_data and T.animation_data.action:
             for F in T.animation_data.action.fcurves: D[f'S/{T.id_data.name}/{[m.name for m in bpy.data.materials if m.node_tree == T]}/{F.data_path}{t}'] = np.array([F.evaluate(g)])
+# every fixed shader value too: anything that depends on which chunk we are in shows up here
+s.frame_set(k)
+for nm, T in [(m.name, m.node_tree) for m in bpy.data.materials if m.use_nodes]+[('WORLD', s.world.node_tree)]+[(g.name, g) for g in bpy.data.node_groups]:
+    v = []
+    for nd in T.nodes:
+        for so in list(nd.inputs)+(list(nd.outputs) if nd.type == 'VALUE' else []):
+            q = getattr(so, 'default_value', None)
+            if isinstance(q, (int, float)): v.append(float(q))
+            elif q is not None and hasattr(q, '__len__') and not isinstance(q, str): v += [float(z) for z in q]
+        if nd.type == 'VALTORGB': v += [z for e in nd.color_ramp.elements for z in (e.position, *e.color)]
+    D['D/'+nm] = np.array(v)
+for l in bpy.data.lights: D['Q/'+l.name] = np.array([*l.color, getattr(l, 'size', 0), getattr(l, 'shadow_soft_size', 0), getattr(l, 'spot_size', 0), getattr(l, 'angle', 0)])
 np.savez(out, **D)

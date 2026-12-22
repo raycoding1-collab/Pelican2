@@ -5,6 +5,10 @@ import numpy as np
 FPS = 24
 CACHE = os.environ.get('PEL_CACHE', os.path.join(tempfile.gettempdir(), 'pelcache'))
 os.makedirs(CACHE, exist_ok=True)
+@__import__('atexit').register
+def _tidy():                                  # caches are only for this process
+    for f in os.listdir(CACHE):
+        if f.endswith(f'_{os.getpid()}.pc2'): os.remove(os.path.join(CACHE, f))
 
 # ---------------------------------------------------------------- maths
 def V(*a): return np.array(a, dtype=float)
@@ -245,7 +249,10 @@ def fog_group(p):
     fac = nt.m('MULTIPLY', fac, lp.outputs['Is Camera Ray'])
     sd = nrm(p.get('sun_dir', (0, 0, 1)))
     ca = nt.m('MAXIMUM', nt.m('MULTIPLY', nt.vm('DOT_PRODUCT', inc, tuple(-sd)), 1.), 0.)
-    col = nt.mix(nt.m('POWER', ca, p.get('sun_pow', 6.)), p['color'], p.get('sun_color', p['color']))
+    sc = p.get('sun_color', p['color'])
+    if 'warm' in p:                            # light that changes during the shot: keyed per frame, never per chunk
+        from env import anim_socket; w = nt.t.nodes.new('ShaderNodeValue'); w.name = 'warm'; anim_socket(g, 'nodes["warm"].outputs[0].default_value', *p['warm']); sc = nt.mix(w.outputs[0], sc, p['sun_color2'])
+    col = nt.mix(nt.m('POWER', ca, p.get('sun_pow', 6.)), p['color'], sc)
     em = nt.n('ShaderNodeEmission', None, Color=col, Strength=p.get('strength', 1.))
     mx = nt.n('ShaderNodeMixShader', None, i0=fac, i1=gi.outputs[0], i2=em)
     g.links.new(mx.outputs[0], go.inputs[0]); return g
@@ -267,8 +274,10 @@ def apply_fog(p, skip=()):
         m.node_tree.links.new(src, n.inputs[0]); m.node_tree.links.new(n.outputs[0], out.inputs['Surface'])
 
 # ---------------------------------------------------------------- scattering via geometry nodes
+REALIZE = [9.0e6]                              # polygons we may still merge into one mesh (memory budget of a 16 GB runner)
 def instance_on(name, pts, rots, scales, protos, idx=None, coll=None):
-    """Instance prototype objects on points. rots: euler xyz (N,3). protos hidden from render."""
+    """Instance prototype objects on points. rots: euler xyz (N,3). protos hidden from render.
+    Overlapping instances are slow to trace, so while memory allows they are merged into one mesh: same geometry, about 2x faster."""
     pts = np.asarray(pts, np.float32); N = len(pts); obs = []
     if idx is None: idx = np.zeros(N, int)
     for k, pr in enumerate(protos):
@@ -283,7 +292,15 @@ def instance_on(name, pts, rots, scales, protos, idx=None, coll=None):
         a = g.nodes.new('GeometryNodeInputNamedAttribute'); a.data_type = 'FLOAT_VECTOR'; a.inputs['Name'].default_value = 'rot'
         e = g.nodes.new('FunctionNodeEulerToRotation'); L(a.outputs[0], e.inputs[0]); L(e.outputs[0], ip.inputs['Rotation'])
         b = g.nodes.new('GeometryNodeInputNamedAttribute'); b.data_type = 'FLOAT'; b.inputs['Name'].default_value = 'scl'
-        L(b.outputs[0], ip.inputs['Scale']); L(ip.outputs[0], go.inputs[0])
+        L(b.outputs[0], ip.inputs['Scale']); np_ = int(s.sum())*len(pr.data.polygons)
+        if len(pts[s]) > 60 and np_ <= REALIZE[0]:
+            REALIZE[0] -= np_; rz = g.nodes.new('GeometryNodeRealizeInstances'); L(ip.outputs[0], rz.inputs[0]); L(rz.outputs[0], go.inputs[0])
+            for m_ in pr.data.materials:                       # per-instance random number travels along as an attribute
+                if m_ and m_.use_nodes:
+                    for nd in [q for q in m_.node_tree.nodes if q.type == 'OBJECT_INFO']:
+                        at = m_.node_tree.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'iid'
+                        for l in list(nd.outputs['Random'].links): m_.node_tree.links.new(at.outputs['Fac'], l.to_socket)
+        else: L(ip.outputs[0], go.inputs[0]); print(f'INSTANCED {name} {len(pts[s])} x {len(pr.data.polygons)}')
         m = o.modifiers.new('inst', 'NODES'); m.node_group = g; obs.append(o)
         pr.hide_render = True; pr.hide_viewport = True
     return obs

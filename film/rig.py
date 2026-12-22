@@ -82,14 +82,16 @@ def fuzz_object(name, n, K, mat, r0, coll=None):
 class Actor:
     """The hero. Call bake(frames, poseFn) once per chunk.
     poseFn(f) -> dict(pose=..., root=4x4, wind=vec, steer, wheel(rad), crank(rad), crab=dict, scarf=bool)"""
-    def __init__(s, bike=True, crab=True, detail=1.0, scarf=True):
+    def __init__(s, bike=True, crab=True, detail=1.0, scarf=True, fine=1):
         s.P = Pelican(detail); s.M = bird_mats.build_mats(); s.ob = {}; T = s.P.topo
         for k, t in T.items():
             n = t['f'].max()+1; at = dict(t.get('a', {}))
             if k == 'scarf': at['knit'] = np.stack([t['uv'][:, 0]*44, t['uv'][:, 1]*13, 0*t['uv'][:, 0]], -1)
             s.ob[k] = mesh_obj('pel_'+k, np.zeros((n, 3))+np.random.default_rng(0).random((n, 3))*.01, t['f'], s.M[k], uv=t.get('uv'), attrs=at)
         s.nf = len(s.P.f_r)//4+s.P.h_n; s.ob['fuzz'] = fuzz_object('pel_fuzz', s.nf, 4, s.M['fuzz'], .00030)
-        for k in ('skull', 'pouch', 'lids', 'skin'): subsurf(s.ob[k], 1)
+        for k in ('skull', 'pouch', 'lids', 'skin', 'bill', 'rim'): subsurf(s.ob[k], 1)
+        for k in ('covert', 'finger', 'crest', 'brow', 'flight', 'tail', 'armcoat'):       # round feather outlines, even filling a 4K screen
+            if k in s.ob: subsurf(s.ob[k], fine)
         s.bike = bikemod.build_bike() if bike else None; s.scarf = scarf; f, kn = Cloth.topo(); s.cl = [Cloth(), Cloth(L=.46)]
         if scarf:
             for i in (0, 1): s.ob[f'tail{i}'] = mesh_obj(f'scarf_tail{i}', np.random.default_rng(0).random((f.max()+1, 3)), f, s.M['scarf'], attrs=dict(knit=kn))

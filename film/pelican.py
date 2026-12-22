@@ -28,11 +28,13 @@ WP = {
  'face':   dict(W=V(.22, .05, .30), E=V(.1, .9, -.6), T=V(.1, -.5, .75), di=V(-.4, .6, -.6), dm=V(-.1, .7, -.6), do=V(.1, -.6, .9), ls=.7, up=V(1, .3, .1)),
 }
 
+def along(nx): return 1-(1-np.linspace(0, 1, nx))**1.55      # more cross-sections near the tip, so it is round and not cut off
 def blade(nx, ny, kind='contour'):
     """Unit feather template: x along, y across [-1,1], and half-width profile."""
-    x = np.linspace(0, 1, nx); y = np.linspace(-1, 1, ny)
+    x = along(nx); y = np.linspace(-1, 1, ny)
     if kind == 'contour': w = np.clip(x*5+.25, 0, 1)**.7*np.clip(1-x**4.5, 0, 1)**.55
     elif kind == 'flight': w = np.clip(x*7+.12, 0, 1)**.8*(1-.18*x)*np.clip(1-x**12, 0, 1)**.6
+    elif kind == 'tuft': w = np.clip(x*2.6+.04, 0, 1)**.75*np.clip(1-x**2.6, 0, 1)**.8
     else: w = np.clip(x*4+.2, 0, 1)*np.clip(1-x**3, 0, 1)**.7
     return x, y, np.maximum(w, .02)
 
@@ -45,12 +47,13 @@ def feathers(R, d, n, L, W, nx=8, ny=5, kind='flight', camber=.12, droop=.10, ve
     return (R[:, None, None]+X[..., None]*d[:, None, None]+Y[..., None]*s[:, None, None]+Z[..., None]*n[:, None, None]).reshape(-1, 3)
 def feather_topo(N, nx, ny, seed=0, extra=None):
     f = grid_faces(nx, ny); F = (f[None]+np.arange(N)[:, None, None]*nx*ny).reshape(-1, 4)
-    u, v = np.meshgrid(np.linspace(0, 1, ny), np.linspace(0, 1, nx)); uv = np.tile(np.stack([u, v], -1).reshape(-1, 2), (N, 1))
+    u, v = np.meshgrid(np.linspace(0, 1, ny), along(nx)); uv = np.tile(np.stack([u, v], -1).reshape(-1, 2), (N, 1))
     rnd = np.repeat(np.random.default_rng(seed).random(N), nx*ny); return F, uv, rnd
 
 class Pelican:
     NT, NN, NS = 46, 46, 40          # torso rings, neck rings, sides
     RE = .0290                       # eye radius
+    browj = np.random.default_rng(12).uniform(-1, 1, (24, 3))      # every brow feather has its own mind
     EYE = V(.031, .0385, .0175)
 
     def __init__(s, detail=1.0, seed=3):
@@ -209,7 +212,8 @@ class Pelican:
             B0 = np.stack([F, np.cross(U, F), U], 1)
             gy, gp = p['gyaw'], p['gpitch']; tgt = V(math.cos(D(gy))*math.cos(D(gp)), math.sin(D(gy))*math.cos(D(gp)), math.sin(D(gp))); axx = np.cross(F, tgt); sn = np.linalg.norm(axx); an = math.atan2(sn, F@tgt)
             an = D(31)*math.tanh(an*p['verge']/D(31)); gz = rot(axx/max(sn, 1e-6), an) if sn > 1e-5 else np.eye(3)
-            E.append(hp+(c+(s.eye_v*r)@(B0@gz).T if False else hp*0+c+(s.eye_v*r)@(gz@B0).T)@Rh.T)
+            ev = s.eye_v@(gz@B0).T; hide = smooth(-(ev@F), -.20, .10)*smooth(ev@S, .15, .45)      # the back of the eyeball, towards the bill, tucks in behind the lid
+            E.append(hp+(c+ev*(r*(1-.16*hide))[:, None])@Rh.T)
             na, ne = 33, 12; a = np.linspace(-D(92), D(92), na); ca = np.maximum(np.cos(a), 0)**.75; sa = np.sin(a)
             for up in (1, 0):
                 if up:
@@ -221,13 +225,19 @@ class Pelican:
                 tt = np.linspace(0, 1, ne)[:, None]; el = ed+(top-ed)*tt**1.15; rr = r*np.where(tt < .02, 1.030, np.where(tt < .14, 1.095+.02*np.sin(np.pi*tt/.14), 1.085+.03*tt))
                 P = c+rr[..., None]*(np.cos(el)[..., None]*(np.cos(a)[None, :, None]*F+np.sin(a)[None, :, None]*S)+np.sin(el)[..., None]*U); sr_ = V(.076, .0600, .0625); wb = smooth(np.maximum(tt*np.ones_like(a), np.abs(a)[None]/D(92)*(tt > .10)), .80, 1.)[..., None]; P = P*(1-wb)+s.skull_fn(nrm(P/sr_))*1.012*wb; L.append(hp+P.reshape(-1, 3)@Rh.T)
             # brow tuft
-            nb = 13; q = np.linspace(-1, 1, nb); bt = D(p['btilt'+k]); lift = p['brow'+k]
+            nb = 24; q = np.linspace(-1, .80, nb); bt = D(p['btilt'+k]); lift = p['brow'+k]
             base = c+U*(r*1.22+lift*.015-.0040*q[:, None]**2+np.sin(bt)*q[:, None]*.020)+F*(r*.45)+S*(q*.0200-.001)[:, None]
-            sr = V(.076, .0600, .0625); dd = nrm(base/sr); base = s.skull_fn(dd)*1.045+nrm(dd/sr)*(.0035+.004*np.exp(-(q[:, None]/.5)**2)+.006*max(lift, 0))   # hug the skull, ride over the eye
-            dr = nrm(-S*1.0+U*(.30+.25*lift-.6*np.sin(bt))-F*.22); nn = nrm(nrm(dd/sr)+F*.25)
-            B.append((base, nrm(dr*np.ones((nb, 1))), nn))
-        bb = [np.vstack([b[i] for b in B]) for i in range(3)]; m = len(bb[0]); LL = np.tile(.021+.006*np.cos(np.linspace(-1.3, 1.1, m//2)), 2)
-        brow = feathers(hp+bb[0]@Rh.T, bb[1]@Rh.T, bb[2]@Rh.T, LL, np.full(m, .0052), 7, 5, 'contour', .35, .12)
+            sr = V(.076, .0600, .0625); dd = nrm(base/sr); base = s.skull_fn(dd)*1.012+nrm(dd/sr)*(.0010+.0016*np.exp(-(q[:, None]/.5)**2))   # hug the skull, ride over the eye
+            nn = nrm(nrm(dd/sr)+F*.25); out_ = nrm(-S-U*np.sin(bt)*1.0-F*.22); upw = np.cross(nn, out_); upw = nrm(upw*np.sign(upw@U)[:, None]); J = s.browj
+            dr = nrm(out_*.80+upw*(.42+.16*lift+.30*J[:, :1])+nn*(.20+.10*J[:, 1:2])); B.append((base, dr, nrm(nn-dr*np.sum(nn*dr, 1, keepdims=True))))
+        bb = [np.vstack([b[i] for b in B]) for i in range(3)]; m = len(bb[0]); LL = np.tile((.0150+.0060*np.cos(np.linspace(-1.2, 1.2, m//2)))*(1+.22*s.browj[:, 2]), 2)
+        bv = feathers(bb[0], bb[1], bb[2], LL, np.full(m, .0025), 7, 5, 'tuft', .30, -.10).reshape(2, -1, 3)
+        for i, sd in enumerate((1, -1)):                      # the brow rides on top of eyelid and skull, it never sinks into them
+            c = s.EYE*V(1, sd, 1); lay = .0004*(np.repeat(np.arange(m//2), 35) % 3)[:, None]
+            for _ in range(2):
+                e = bv[i]-c; d_ = np.linalg.norm(e, axis=1, keepdims=True); need = r*1.155+lay; bv[i] = np.where(d_ < need, c+e/d_*need, bv[i])
+                sk = nrm(bv[i]/V(.076, .0600, .0625)); w_ = s.skull_fn(sk)*1.03; short = np.linalg.norm(bv[i], axis=1, keepdims=True) < np.linalg.norm(w_, axis=1, keepdims=True); bv[i] = np.where(short, w_, bv[i])
+        brow = hp+bv.reshape(-1, 3)@Rh.T
         return dict(eye=np.vstack(E), lids=np.vstack(L), brow=brow)
     def crest(s, p, Rh, hp):
         c = p['crest']; b = np.stack([-.050-.018*s.cr_a, s.cr_y*.020, .036-.030*s.cr_a], -1)
@@ -326,7 +336,7 @@ class Pelican:
         k = len(s.eye_v); T['eye'] = dict(f=np.vstack([s.eye_f, s.eye_f+k]), a=dict(loc=np.vstack([s.eye_u, s.eye_u]), side=np.repeat([1., -1.], k)))
         lf = grid_faces(12, 33); T['lids'] = dict(f=np.vstack([lf+i*396 for i in range(4)]), a=dict(t=np.tile(np.repeat(np.linspace(0, 1, 12), 33), 4)))
         def ft(N, nx, ny, dark, seed): F, uv, r = feather_topo(N, nx, ny, seed); return dict(f=F, uv=uv, a=dict(rnd=r, dark=np.repeat(np.broadcast_to(dark, (N,)), nx*ny).astype(float)))
-        T['brow'] = ft(26, 7, 5, .82, 1); T['crest'] = ft(26, 10, 3, 0., 2); f = s.wf; b = f[:, 7] == 1
+        T['brow'] = ft(48, 7, 5, .82, 1); T['crest'] = ft(26, 10, 3, 0., 2); f = s.wf; b = f[:, 7] == 1
         T['flight'] = ft(2*b.sum(), 12, 5, np.tile(f[b, 5], 2), 3); T['covert'] = ft(2*(~b).sum(), 7, 5, np.tile(f[~b, 5], 2), 4); T['finger'] = ft(8, 9, 5, .75, 5); T['armcoat'] = ft(2*len(s.af), 6, 4, 0., 8)
         ta = grid_faces(31, 12, True); T['arm'] = dict(f=np.vstack([ta, ta+31*12])); T['tail'] = ft(15, 9, 5, .35, 6); T['thigh'] = ft(180, 6, 5, 0., 7)
         tl = grid_faces(26, 12, True); T['leg'] = dict(f=np.vstack([tl, tl+26*12]), a=dict(t=np.tile(np.repeat(np.linspace(0, 1, 26), 12), 2)))

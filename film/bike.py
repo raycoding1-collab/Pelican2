@@ -69,7 +69,7 @@ def build_bike():
     # handlebar
     top = HEAD_T+STEER*.055; hb = [catmull([top, V(.345, y*.05, .805), V(.350, y*.15, .845), V(.320, y*.225, .835), V(.265, y*.240, .800), V(.195, y*.240, .775)], 40) for y in (1, -1)]
     add('bars', [tube(h, .0088, 14) for h in hb]+[tube([HEAD_T-STEER*.01, top+STEER*.004], .013, 16)]+[tube([HEAD_T-STEER*.005, HEAD_T+STEER*.012], .021, 20)], 'chrome', front)
-    add('grips', [tube([h[-1]+(h[-14]-h[-1])*k for k in np.linspace(-.05, 1, 22)], .0135+.0013*np.sin(np.arange(22)*2.4), 14) for h in hb], 'leather', front)
+    add('grips', [tube([h[-1]+(h[-14]-h[-1])*k for k in np.linspace(-.05, 1, 150)], (.0138+.0008*np.sin(np.linspace(0, 1, 150)*2*np.pi*17))*np.sqrt(np.clip(1-(np.abs(np.linspace(-1, 1, 150))-.955)/.045*(np.abs(np.linspace(-1, 1, 150)) > .955)*.86, 0, 1)), 36) for h in hb], 'leather', front)
     add('lever', [tube(catmull([V(.330, y*.205, .838), V(.335, y*.235, .815), V(.300, y*.250, .785), V(.240, y*.250, .757)], 14), .0032, 8) for y in (1, -1)], 'chrome', front)
     # seat
     n, k = 26, 17; u = np.linspace(0, 1, n)[:, None]; y = np.linspace(-1, 1, k)[None]; wd = .105*(1-smooth(u, .15, .75))+.020+.010*np.sin(u*np.pi); X = -.355+.265*u; Z = .655+.012*(1-u)**2-.040*np.abs(y)**3*(1-.3*u)-.010*np.sin(u*np.pi)+.012*smooth(u, .8, 1)
