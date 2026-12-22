@@ -41,8 +41,8 @@ def frame(a):
     t, src, W, step, deep = a; y = pic(t, src, W, step); h = y.shape[0]; HH = W*9//16//2*2; o = np.zeros((HH, W, 3), np.uint16 if deep else np.uint8); y0 = (HH-h)//2; k = 65535 if deep else 255
     if not deep: r = np.random.default_rng(t); y = y+(r.random(y.shape, np.float32)-.5)/255
     o[y0:y0+h] = np.clip(y*k+.5, 0, k); return o.tobytes()
-ENC = {'hevc': (1, '-c:v libx265 -preset slow -crf 15 -pix_fmt yuv420p10le -profile:v main10 -tag:v hvc1 -x265-params keyint=48:min-keyint=24:open-gop=0:aq-mode=3:psy-rd=2.0:psy-rdoq=1.5:rc-lookahead=40:colorprim=bt709:transfer=bt709:colormatrix=bt709:repeat-headers=1:log-level=error'),
-       'h264': (0, '-c:v libx264 -preset slow -crf 16 -pix_fmt yuv420p -profile:v high -level 5.1 -bf 3 -g 48 -keyint_min 24 -flags +cgop -aq-mode 3 -x264-params deblock=-1,-1'),
+ENC = {'hevc': (1, '-c:v libx265 -preset slow -crf 15 -pix_fmt yuv420p10le -profile:v main10 -tag:v hvc1 -x265-params keyint=48:min-keyint=24:open-gop=0:aq-mode=3:psy-rd=2.0:psy-rdoq=1.5:rc-lookahead=40:colorprim=bt709:transfer=bt709:colormatrix=bt709:repeat-headers=1:log-level=error:high-tier=1:vbv-maxrate=95000:vbv-bufsize=50000'),
+       'h264': (0, '-c:v libx264 -preset slow -crf 16 -maxrate 70M -bufsize 50M -pix_fmt yuv420p -profile:v high -level 5.1 -bf 3 -g 48 -keyint_min 24 -flags +cgop -aq-mode 3 -x264-params deblock=-1,-1'),
        'preview': (0, '-c:v libx264 -preset veryfast -crf 21 -pix_fmt yuv420p')}
 def run(src, outs, A, B, W, step=1, procs=None):
     """outs: {path: codec}; one grading pass feeds every encoder"""
