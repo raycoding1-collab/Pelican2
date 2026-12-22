@@ -1,5 +1,5 @@
 {
-"name": "fix1",
+"name": "fix2",
 "width": 3840,
 "spp": 24,
 "jobs": 20,
@@ -9,6 +9,6 @@
 "setup": 110,
 "os": "windows-11-arm",
 "items": [
-"S24:1-78"
+"S11:37-75"
 ]
 }
