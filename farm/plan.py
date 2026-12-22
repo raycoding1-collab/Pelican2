@@ -7,8 +7,9 @@ SETUP = J.get('setup', 14.); tasks = []
 for it in J['items']:
     s, _, r = it.partition(':'); r = r or 'all'; step = 1
     if '/' in r: r, step = r.split('/'); step = int(step)
-    a, b = (1, ST[s][1]) if r == 'all' else map(int, r.split('-')) if '-' in r else (int(r), int(r)); n = J.get('chunk', 10**6)*step
-    while a <= b: e = min(b, a+n-1); k = (e-a)//step+1; tasks.append((SETUP+k*cost.get(s, J.get('sec', 20.)), f'{s}:{a}-{e}/{step}')); a += ((e-a)//step+1)*step
+    a, b = (1, ST[s][1]) if r == 'all' else map(int, r.split('-')) if '-' in r else (int(r), int(r)); c1 = cost.get(s, J.get('sec', 20.)); n = (max(1, round(J['minutes']*60/c1)) if 'minutes' in J else J.get('chunk', 10**6))*step
+    if 'minutes' in J: tot = (b-a)//step+1; n = -(-tot//max(1, round(tot*step/n)))*step      # equal pieces, no short leftovers
+    while a <= b: e = min(b, a+n-1); k = (e-a)//step+1; tasks.append((SETUP+k*c1, f'{s}:{a}-{e}/{step}')); a += ((e-a)//step+1)*step
 N = min(J.get('jobs', 20), len(tasks))
 if J.get('queue'):                     # many small jobs, GitHub hands the next one to whichever runner frees up
     tasks.sort(reverse=True); bins = [[t[1]] for t in tasks]; load = [t[0] for t in tasks]
