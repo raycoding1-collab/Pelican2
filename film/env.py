@@ -38,9 +38,11 @@ def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., 
         a = nt.m('MULTIPLY', dn, nt.m('MULTIPLY', nt.rng(z, c.get('z0', .005), c.get('z1', .10), 0., 1., True), c.get('alpha', 1.))); col = nt.mix(a, col, cc)
     if disc: col = nt.vm('ADD', col, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', nt.rng(nt.vm('DOT_PRODUCT', d, tuple(sd)), disc_size, disc_size+(1-disc_size)*.35, 0., 1., True), disc)))
     nt.set(bg.inputs[0], col); bg.inputs[1].default_value = strength; w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 512; return w
-def bake_sky(w=4096, spp=2):
-    """The camera always sees the exact procedural sky. Light bouncing around the scene looks the sky up in a picture of it
-    (4096 px panorama made here from the very same shader) instead of recomputing all the cloud noise for every bounce."""
+def bake_sky(w=4096, spp=2, view=None):
+    """Recomputing the procedural sky (cloud noise, stars) for every sample is most of the cost of many shots, so it is painted once per job:
+      - light bouncing around the scene reads a 4096 px panorama;
+      - the camera reads a window covering exactly what it sees in these frames, painted finer than the final picture (view = output width);
+      - whatever falls outside that window still gets the exact shader."""
     import tempfile, os
     wd = scene().world; t = wd.node_tree if wd and wd.use_nodes else None
     if t is None or not wd.name.startswith('sky'): return False
@@ -49,18 +51,42 @@ def bake_sky(w=4096, spp=2):
     for q in cur.values(): q.mute = True
     st0 = bg.inputs[1].default_value; bg.inputs[1].default_value = 1.; out = next(n for n in t.nodes if n.type == 'OUTPUT_WORLD'); starry = any(n.type == 'TEX_VORONOI' for n in t.nodes)
     sc = bpy.data.scenes.new('skybake'); sc.world = wd; cd = bpy.data.cameras.new('pano'); cd.type = 'PANO'; cd.panorama_type = 'EQUIRECTANGULAR'; co = bpy.data.objects.new('pano', cd); sc.collection.objects.link(co); sc.camera = co
-    co.matrix_world = mathutils.Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); r = sc.render; r.engine = 'CYCLES'; r.resolution_x, r.resolution_y = w, w//2; r.use_motion_blur = False; r.use_compositing = r.use_sequencer = False
-    c = sc.cycles; c.device = 'CPU'; c.samples = spp; c.use_adaptive_sampling = c.use_denoising = False; c.pixel_filter_type = 'BOX'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; r.image_settings.color_mode = 'RGB'; sc.view_settings.view_transform = 'Standard'
-    nt = NT(t); tmp = tempfile.mkdtemp(); E = []
-    for v in ((0., 1.) if WP in cur else (None,)):                    # the sky is linear in 'warm': two pictures cover every state
-        if v is not None: t.nodes['warm'].outputs[0].default_value = v
-        r.filepath = os.path.join(tmp, f'sky{v}.exr'); bpy.ops.render.render(write_still=True, scene=sc.name); im = bpy.data.images.load(r.filepath); im.colorspace_settings.name = 'Linear Rec.709'; im.pack(); os.remove(r.filepath); e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = im; E.append(e.outputs[0])
-    os.rmdir(tmp); bpy.data.scenes.remove(sc); bpy.data.objects.remove(co); b2 = t.nodes.new('ShaderNodeBackground'); t.links.new(E[0] if len(E) == 1 else nt.mix(t.nodes['warm'].outputs[0], E[0], E[1]), b2.inputs[0]); b2.inputs[1].default_value = bg.inputs[1].default_value = st0
-    if SP in cur: k_ = [tuple(p.co) for p in cur[SP].keyframe_points]; anim_socket(t, f'nodes["{b2.name}"].inputs[1].default_value', [a for a, _ in k_], [b for _, b in k_])
-    for q in t.animation_data.action.fcurves if cur else (): q.mute = False
-    lp = t.nodes.new('ShaderNodeLightPath')
-    k = nt.m('MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray']) if starry else lp.outputs['Is Camera Ray']          # mirror of stars on the salt flat: exact as well
-    mx = nt.n('ShaderNodeMixShader', None, i0=k, i1=b2.outputs[0], i2=bg.outputs[0]); t.links.new(mx.outputs[0], out.inputs['Surface']); return True
+    B = mathutils.Matrix(((0, 0, -1, 0), (-1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))); r = sc.render; r.engine = 'CYCLES'; r.use_motion_blur = False; r.use_compositing = r.use_sequencer = False
+    c = sc.cycles; c.device = 'CPU'; c.use_adaptive_sampling = c.use_denoising = False; c.pixel_filter_type = 'BOX'; r.image_settings.file_format = 'OPEN_EXR'; r.image_settings.color_depth = '32'; r.image_settings.color_mode = 'RGB'; sc.view_settings.view_transform = 'Standard'
+    nt = NT(t); tmp = tempfile.mkdtemp(); warm = (0., 1.) if WP in cur else (None,)                      # the sky is linear in 'warm': two pictures cover every state
+    def paint(tag, W_, H_, az, n, box=None):
+        co.matrix_world = mathutils.Matrix.Rotation(az, 4, 'Z')@B; r.resolution_x, r.resolution_y = W_, H_; c.samples = n; r.use_border = r.use_crop_to_border = box is not None; I = []
+        if box: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = box[0]/W_, box[1]/W_, box[2]/H_, box[3]/H_
+        for v in warm:
+            if v is not None: t.nodes['warm'].outputs[0].default_value = v
+            r.filepath = os.path.join(tmp, f'{tag}{v}.exr'); bpy.ops.render.render(write_still=True, scene=sc.name); im = bpy.data.images.load(r.filepath); im.colorspace_settings.name = 'Linear Rec.709'; im.pack(); os.remove(r.filepath); I.append(im)
+        return I
+    def shade(I, mk):
+        E = [mk(im) for im in I]; b = t.nodes.new('ShaderNodeBackground'); t.links.new(E[0] if len(E) == 1 else nt.mix(t.nodes['warm'].outputs[0], E[0], E[1]), b.inputs[0]); b.inputs[1].default_value = st0
+        if SP in cur: k_ = [tuple(p.co) for p in cur[SP].keyframe_points]; anim_socket(t, f'nodes["{b.name}"].inputs[1].default_value', [a for a, _ in k_], [q for _, q in k_])
+        return b
+    def env_(im): e = t.nodes.new('ShaderNodeTexEnvironment'); e.image = im; return e.outputs[0]
+    seen = bg; win = None
+    if view and Cam.last:                                              # which directions does the camera look in?
+        D_ = []; cam = Cam.last; a = np.linspace(-1, 1, 13); gx, gy = np.meshgrid(a*1.04, a*1.06*1608/3840)
+        for f, M in cam.M.items(): L_ = cam.L.get(f, cam.c.lens); d = nrm(np.stack([gx, gy, np.full(gx.shape, -L_/18.)], -1).reshape(-1, 3))@M[:3, :3].T; D_.append(d)
+        D_ = np.concatenate(D_); mid = D_.mean(0); az0 = math.atan2(mid[1], mid[0]); az = (np.arctan2(D_[:, 1], D_[:, 0])-az0+np.pi) % (2*np.pi)-np.pi; el = np.arcsin(np.clip(D_[:, 2], -1, 1)); lens = max([cam.c.lens]+list(cam.L.values()))
+        e0, e1 = (0., np.abs(el).max()) if starry else (max(el.min(), -.02), el.max()); e0 -= .006; e1 += .012; a0, a1 = az.min()-.012, az.max()+.012; dens = view*lens/36.
+        for ov in (1.7, 1.5, 1.3):
+            W_ = int(math.ceil(2*np.pi*dens*ov/2)*2); H_ = W_//2; x0, x1 = int((.5-a1/(2*np.pi))*W_), int((.5-a0/(2*np.pi))*W_)+1; y0, y1 = int((.5+e0/np.pi)*H_), int((.5+e1/np.pi)*H_)+1
+            if W_ <= 65000 and (x1-x0)*(y1-y0) <= 45e6: win = (x0, x1, y0, y1); break
+        if win and (np.degrees(np.abs(el).max()) > 72 or y1-y0 < 16 or a1-a0 > 2.6): win = None
+        if win:
+            I = paint('win', W_, H_, az0, 4 if starry else 2, win); d = nt.vm('NORMALIZE', nt.tc('Generated')); ca, sa = math.cos(az0), math.sin(az0); x_, y_, z_ = nt.sep(d)
+            u = nt.m('SUBTRACT', .5, nt.m('DIVIDE', nt.m('ARCTAN2', nt.vm('DOT_PRODUCT', d, (-sa, ca, 0.)), nt.vm('DOT_PRODUCT', d, (ca, sa, 0.))), 2*np.pi)); v_ = nt.m('ADD', .5, nt.m('DIVIDE', nt.m('ARCSINE', z_), np.pi))
+            U = nt.m('DIVIDE', nt.m('SUBTRACT', nt.m('MULTIPLY', u, float(W_)), float(x0)), float(x1-x0)); V_ = nt.m('DIVIDE', nt.m('SUBTRACT', nt.m('MULTIPLY', v_, float(H_)), float(y0)), float(y1-y0)); q = nt.comb(U, V_, 0.); eps = .0008
+            def flat(im): e = t.nodes.new('ShaderNodeTexImage'); e.image = im; e.extension = 'EXTEND'; e.interpolation = 'Linear'; t.links.new(q, e.inputs[0]); return e.outputs[0]
+            inside = nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('GREATER_THAN', U, eps), nt.m('LESS_THAN', U, 1-eps)), nt.m('MULTIPLY', nt.m('GREATER_THAN', V_, eps), nt.m('LESS_THAN', V_, 1-eps)))
+            seen = nt.n('ShaderNodeMixShader', None, i0=inside, i1=bg.outputs[0], i2=shade(I, flat).outputs[0])
+    b2 = shade(paint('all', w, w//2, 0., spp), env_); os.rmdir(tmp); bpy.data.scenes.remove(sc); bpy.data.objects.remove(co); bg.inputs[1].default_value = st0
+    for q_ in t.animation_data.action.fcurves if cur else (): q_.mute = False
+    lp = t.nodes.new('ShaderNodeLightPath'); k = nt.m('MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray']) if starry else lp.outputs['Is Camera Ray']          # stars mirrored on the salt flat stay sharp as well
+    mx = nt.n('ShaderNodeMixShader', None, i0=k, i1=b2.outputs[0], i2=seen.outputs[0]); t.links.new(mx.outputs[0], out.inputs['Surface']); return f'window {win[1]-win[0]}x{win[3]-win[2]} x{ov}' if win else True
 def sun(direction, energy, color, angle=.7):
     l = bpy.data.lights.new('sun', 'SUN'); l.energy = energy; l.color = color; l.angle = D(angle); o = link(bpy.data.objects.new('sun', l)); o.rotation_euler = mathutils.Vector(nrm(direction).tolist()).to_track_quat('Z', 'Y').to_euler(); return o
 def lamp(p, e, col, r=.05, kind='POINT', tgt=None, size=1., spot=45., blend=.5):
@@ -74,6 +100,7 @@ def lamp(p, e, col, r=.05, kind='POINT', tgt=None, size=1., spot=45., blend=.5):
 
 # ---------------------------------------------------------------- camera
 class Cam:
+    last = None
     def __init__(s, lens=40, fstop=None):
         c = bpy.data.cameras.new('cam'); s.o = link(bpy.data.objects.new('cam', c)); s.c = c; scene().camera = s.o; c.lens = lens; c.sensor_width = 36; c.clip_start = .02; c.clip_end = 60000; s.f = fstop
         if fstop: c.dof.use_dof = True; c.dof.aperture_fstop = fstop; c.dof.aperture_blades = 9; c.dof.aperture_ratio = 1.35
@@ -90,7 +117,7 @@ class Cam:
         key_matrix(s.o, fr, Ms)
         if L: key_scalar(s.c, 'lens', 0, fr, L) if False else s._ks('lens', fr, L)
         if Fo: s._ks('dof.focus_distance', fr, Fo)
-        s.M = dict(zip(fr, Ms))
+        s.M = dict(zip(fr, Ms)); s.L = dict(zip(fr, L)); Cam.last = s
     def _ks(s, path, fr, v):
         c = s.c
         if not c.animation_data: c.animation_data_create()
@@ -162,7 +189,7 @@ def rainfall(frames, center, box_, n, vel=(-1.5, .5, -9.), length=.16, r=.0011, 
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); bx = np.asarray(box_, float); vel = np.asarray(vel, float); d = nrm(vel); a = nrm(np.cross(d, (0, 1, .1))); b = np.cross(d, a); bv = np.array([a*r, (-.5*a+.866*b)*r, (-.5*a-.866*b)*r]); bv = np.vstack([bv-d*length/2, bv+d*length/2]); sk = rng.uniform(.6, 1.25, n)
     def fn(f):
         c = np.asarray(center(f) if callable(center) else center, float); q = p0*bx+vel*sk[:, None]*f/FPS; q = (q-c+bx/2) % bx+c-bx/2; e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sk*(e > .02)
-    m = mat or material('rain', None, Base_Color=(.8, .85, .9), Roughness=.05, Transmission_Weight=.0, Alpha=.32, Specular_IOR_Level=1., Emission_Color=(.6, .7, .85, 1), Emission_Strength=.03); return particles('rain', frames, fn, bv, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], m)
+    m = mat or material('rain', None, Base_Color=(.8, .85, .9), Roughness=.05, Transmission_Weight=.0, Alpha=.32, Specular_IOR_Level=1., Emission_Color=(.6, .7, .85, 1), Emission_Strength=.03); o = particles('rain', frames, fn, bv, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], m); o.visible_shadow = o.visible_diffuse = False; return o      # glassy threads: seen and mirrored, but they do not shade the scene
 
 # ---------------------------------------------------------------- props
 def beam_mat(name, col, strength, falloff=1.4):
