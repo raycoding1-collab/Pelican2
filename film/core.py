@@ -256,6 +256,13 @@ def apply_fog(p, skip=()):
         out = next((n for n in m.node_tree.nodes if n.type == 'OUTPUT_MATERIAL'), None)
         if not out or not out.inputs['Surface'].links: continue
         src = out.inputs['Surface'].links[0].from_socket
+        # fog is an emission term seen by camera rays only: without this Cycles would treat every triangle of every
+        # fogged mesh as a lamp and waste nearly all of its light samples (and time) on them
+        def lit(q):
+            if q.type == 'EMISSION': return True
+            if q.type == 'BSDF_PRINCIPLED': e, c_ = q.inputs['Emission Strength'], q.inputs['Emission Color']; return bool(e.links) or (e.default_value > .5 and (bool(c_.links) or max(c_.default_value[:3]) > 0))
+            return False
+        if not any(lit(q) for q in m.node_tree.nodes): m.cycles.emission_sampling = 'NONE'
         n = m.node_tree.nodes.new('ShaderNodeGroup'); n.node_tree = g
         m.node_tree.links.new(src, n.inputs[0]); m.node_tree.links.new(n.outputs[0], out.inputs['Surface'])
 

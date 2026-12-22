@@ -29,7 +29,7 @@ def build(frames, hits=(), bolt=None, wave=3.0, rain=None, rc=None, x0=-45, x1=1
             P.append(tube(pts, np.linspace(r, r*.35, n+1), 6, cap=False))
             if lv < 3:
                 for i in range(5-lv): q = r2.integers(1, n-1); br(pts[q], nrm(d+r2.normal(0, .55, 3)*V(1, 1, .4)), L*r2.uniform(.22, .5), r*.45, lv+1)
-        br(at, V(.05, .02, -1.), bolt.get('L', 150), bolt.get('r', .42), 0); v, f = merge(P); em = emission('NF_bolt', (.70, .82, 1.), 0.); mesh_obj('bolt', v, f, em); nd = [n for n in em.node_tree.nodes if n.type == 'EMISSION'][0]; h0 = bolt.get('hit', hits[0][0] if hits else 0); anim_socket(em.node_tree, f'nodes["{nd.name}"].inputs[1].default_value', frames, [90.*flash_at(f, [(h0, 1.)]) for f in frames])
+        br(at, V(.05, .02, -1.), bolt.get('L', 150), bolt.get('r', .42), 0); v, f = merge(P); em = emission('NF_bolt', (.70, .82, 1.), 0.); mesh_obj('bolt', v, f, em); nd = [n for n in em.node_tree.nodes if n.type == 'EMISSION'][0]; t_ = NT(em.node_tree); ad = t_.n('ShaderNodeAddShader', None, i0=nd.outputs[0], i1=t_.n('ShaderNodeBsdfTransparent', None).outputs[0]); em.node_tree.links.new(ad.outputs[0], em.node_tree.nodes['Material Output'].inputs['Surface']); h0 = bolt.get('hit', hits[0][0] if hits else 0); anim_socket(em.node_tree, f'nodes["{nd.name}"].inputs[1].default_value', frames, [90.*flash_at(f, [(h0, 1.)]) for f in frames])
     if rain: rainfall(frames, rc, (13, 11, 6.5), rain, wind, .26, .0013); 
     return dict(fog=dict(density=.0072, height=26., base=0, color=(.075, .094, .100), sun_color=(.12, .145, .15), sun_dir=V(.6, .7, .25), strength=1., start=3.), M=dict(stone=sm, water=wm))
 def rogue(frames, x, y0, H, t0, t1, wm, L=34., seed=2, trav=0., glow=.55):

@@ -1,5 +1,5 @@
 """Final mix: score + ambience + foley + effects + ding -> 48 kHz / 24-bit stereo master, exactly 150 s."""
-import sys, subprocess, re, json
+import sys, os, subprocess, re, json
 from mus import *
 OUT = sys.argv[3]; mu = np.load(sys.argv[1]).astype(float); F = np.load(sys.argv[2])
 GM = [(0, 6.5), (15, 6), (16, 3.5), (29, 4), (30, 1.5), (38, 1.5), (39, 4.5), (51, 4.5), (52, 3.5), (63.9, 3.5), (64, 1), (71.9, 1), (72, -.8), (95.9, -.8), (96, 0), (102, .5), (103, 3), (105.9, 3), (106, .5), (107.9, .5), (108, 4), (116.9, 4), (117, 2.5), (118.9, 1), (119, -1), (127.9, -1), (128.6, 4.5), (143.9, 4.5), (146, 3), (147.9, 1), (148, -.8), (158, -.8), (159, 2.5), (160.9, 1.5), (161.5, -.5), (163, -.5), (170, 9), (182, 9), (183.5, 4.5), (186, 1), (188, 0), (191.9, 0), (192, -.6), (211.9, -.6), (213.9, -.6), (214, -.4), (220, 1.5), (222, 4), (226, 5), (236, 4.5), (250, 4.5)]
@@ -18,6 +18,12 @@ def duck(x, key, th, amt, w=.15): e = lev(key, w); L = 20*np.log10(e+1e-7); g = 
 FX['amb'] = duck(FX['amb'], m, -24, 7); FX['amb2'] = duck(FX['amb2'], m, -22, 5); FX['storm'] = duck(FX['storm'], m, -20, 3); FX['foley'] = duck(FX['foley'], m, -16, 2.5)
 # the score steps back for thunder, the wave, the splash and every ding
 m = duck(m, FX['fx'], -20, 3.5, .06); m = duck(m, FX['ding'], -34, 2.5, .05)
+# story beats: the score gets out of the way for a moment, then comes back (time s, depth dB, hold s, recover s)
+sys.path.insert(0, '/home/user/Pelican2/film'); from timeline import starts as _st; S_ = _st()[0]; at_ = lambda s, f: (S_[s][0]+f-1)/24
+tt = np.arange(len(m))/SR; dg = np.zeros(len(m))
+for t0, dep, ho, re_ in ((at_('S15', 17), 7, .10, .35), (at_('S25', 9), 5, .30, .8), (at_('S28', 13), 9, .45, 1.1), (at_('S29', 13), 3, .3, .6), (at_('S38', 20), 3, .5, .6), (at_('S35', 6), 2.5, .1, .3), (at_('S34', 7), 2.5, .1, .3)):
+    u = tt-t0; dg = np.maximum(dg, dep*np.where(u < 0, np.clip(1+u/.035, 0, 1), np.clip(1-(u-ho)/re_, 0, 1)**1.4))
+m = m*db(-dg)[:, None]
 fx = sum(FX.values()); mix_ = m+fx
 # hard black: the cut at beat 212 is total
 i, j = int(212*BEAT*SR), int(214*BEAT*SR)-int(.02*SR); e = np.ones(len(mix_)); f = int(.03*SR); q = np.arange(j-i); e[i:j] = np.maximum(np.linspace(1, 0, j-i)*0, np.where(q < f, 1-q/f, 0)); tail = mix_[i:j]*(.11*np.exp(-q/SR/.35))[:, None]; mix_ = mix_*e[:, None]; mix_[i:j] += tail*np.minimum(1, q/f)[:, None]

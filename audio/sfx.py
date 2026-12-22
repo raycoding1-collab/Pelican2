@@ -51,6 +51,9 @@ def crunch(d=.14, v=.5, s=0, lo=900, hi=6500, dens=900):
     r = np.random.default_rng(s); n = int(d*SR); o = np.zeros(n+600); 
     for i, a in zip((r.beta(1.4, 2.2, int(dens*d))*n).astype(int), r.random(int(dens*d))**2.5): m = r.integers(30, 260); o[i:i+m] += r.normal(0, 1, m)*np.exp(-np.arange(m)/(m*.25))*a
     return filt(o, lo, hi)*.34*v
+def slap(v=1., s=0):
+    """something flat and wet meets something feathered"""
+    n = int(.22*SR); q = T(.22); w = noise(n, s); return (filt(w, 180, 1500)*(np.exp(-q/.022))[:, None]*.50+filt(w, 1500, 8000)*(np.exp(-q/.009))[:, None]*.42)*np.minimum(1, q*4000)[:, None]*v+(np.sin(2*np.pi*(150*q-160*q*q))*np.exp(-q/.045)*np.minimum(1, q*900))[:, None]*.34*v
 def click(f=3800, tau=.006, v=.4, s=0): return modal([(f, 1, tau), (f*1.51, .6, tau*.7), (f*2.27, .35, tau*.5)], .05, s)*v*.25
 def squeak(f0=1150, f1=1500, d=.2, v=.4, s=0):
     r = np.random.default_rng(s); q = T(d); u = q/d; f = f0+(f1-f0)*np.sin(np.pi*u*.8); f = f*(1+.02*np.interp(q, np.linspace(0, d, 9), r.normal(0, 1, 9))); ph = 2*np.pi*np.cumsum(f)/SR; y = np.sin(ph)+.5*np.sin(2*ph+.4)+.28*np.sin(3*ph)+.12*np.sin(4*ph); y *= (.72+.28*np.sin(2*np.pi*np.cumsum(38+18*u)/SR)); return y*(np.sin(np.pi*u)**.8)*v*.10
@@ -147,7 +150,7 @@ put('far', gull(71, 1000), at('S11', 20), .06, .6); put('foley', flap(.55, 1., 7
 # --- forest
 world('S14', 'S15', lambda d: wind(d, 81, lambda u: .55, .05, 420), .60); world('S14', 'S15', lambda d: filt(noise(int(d*SR), 82), 2200, 9000)*(.012+.02*smoothn(int(d*SR), 1.2, 83))[:, None], .8); world('S14', 'S15', lambda d: birds(d, 84), .7, bus='far')
 for sh, g in (('S14', .8), ('S15', .8)): a, b = span(sh); put('foley', ride(b-a, lambda u: 6., 'leaf', 85, rattle=.45), a, g)
-put('fx', whoosh(.9, .62, 300, 5000, 86, (.5, -.8)), at('S14', 52)-.55, .34); put('foley', crunch(.05, 1., 87, 700, 6000, 1600), at('S15', 17), 1.15); put('foley', step_wood(.4, 3)[:3000], at('S15', 17), .5); put('foley', cloth(.62, 17, 1.6, 88), at('S15', 36), 1.); 
+put('fx', whoosh(.9, .62, 300, 5000, 86, (.5, -.8)), at('S14', 52)-.55, .34); put('fx', slap(1., 87), at('S15', 17), 1.25, .1); put('foley', crunch(.06, 1., 87, 900, 7000, 1800), at('S15', 17), 1.6); put('foley', cloth(.62, 17, 1.6, 88), at('S15', 36), 1.); 
 for i in range(9): put('foley', pop(170+24*(i % 3), .32), at('S15', 37+i*1.45), .55, .25*(-1)**i)
 put('foley', whoosh(.4, .3, 600, 5000, 89, (0, .7)), at('S15', 47), .22)
 # --- desert
@@ -171,9 +174,9 @@ a, b = span('S23'); y = ride(b-a, lambda u: 2.6, 'water', 132, rattle=.15); put(
 # --- storm
 a, b = at('S25')-.9, at('S29', 13); d = b-a+.1; n = int(d*SR); r_ = np.clip(np.linspace(0, 1, n)*6, 0, 1)[:, None]; y = surf(d, 141, 3.6, 1.7, 1.)*1.0+filt(noise(n, 142, 1.5), 35, 260)*.17+rain(d, 1., 143)*1.0+wind(d, 144, lambda u: 1.05, .42, 300)*.9; put('storm', y*r_*env(n, .5, .03), a, .85)
 from math import isclose
-for sh, f, nr, g in (('S25', 9, .5, .9), ('S25', 40, .2, .6), ('S26', 17, .8, .95), ('S27', 26, .5, .8), ('S28', 12, .8, .9), ('S29', 3, .5, .8)): put('fx', thunder(4.2, nr, int(f)+7), at(sh, f)+.05*(1-nr), g*.75, R.uniform(-.4, .4))
+for sh, f, nr, g in (('S25', 9, .95, 1.55), ('S25', 40, .2, .75), ('S26', 17, .8, .95), ('S27', 26, .5, .8), ('S28', 12, .7, .7), ('S29', 3, .5, .8)): put('fx', thunder(4.2, nr, int(f)+7), at(sh, f)+.05*(1-nr), g*.75, R.uniform(-.4, .4))
 for sh in ('S26', 'S28'): a, b = span(sh); put('foley', ride(b-a, lambda u: 2.4, 'stone', 145, rattle=1.2), a, .85); put('foley', cloth(b-a, 17, 2., 146), a, .9)
-put('foley', cloth(.62, 31, 1.6, 147)*np.linspace(.4, 1, int(.62*SR))[:, None], at('S28', 1), .9); put('foley', crunch(.04, .9, 148, 1500, 9000, 1500), at('S28', 13), .8); put('foley', breath(.6, 1., 149, out=False), at('S28', 16), .7)
+put('foley', cloth(.62, 31, 1.6, 147)*np.linspace(.4, 1, int(.62*SR))[:, None], at('S28', 1), .9); put('fx', slap(.8, 148), at('S28', 13), .95, .1); put('foley', crunch(.10, 1., 148, 1200, 9500, 2200), at('S28', 13)-.02, 2.2); put('fx', whoosh(1.15, .12, 260, 3400, 149, (0, .8)), at('S28', 13)-.05, .85); put('foley', cloth(.9, 21, 1.6, 150)*np.linspace(1, 0, int(.9*SR))[:, None]**1.5, at('S28', 14), 1.5); put('foley', breath(.6, 1., 149, out=False), at('S28', 16), .7)
 n = int(3.2*SR); y = filt(noise(n, 151, 1.1), 40, 1500)*(np.linspace(0, 1, n)**2.2)[:, None]*.42; put('storm', y*env(n, .2, .03), at('S29', 13)-3.2, .9)                                                 # the wave gathers
 put('fx', boom_wave(3.6, 152), at('S29', 13), .95); n = int(2.6*SR); q = T(2.6); y = filt(noise(n, 153, 1.4), 35, 330)*(np.exp(-q/.8)*np.minimum(1, q*3))[:, None]*.55
 for i in range(26): t0 = R.uniform(.1, 2.); y0 = pop(R.uniform(90, 260), R.uniform(.05, .2)); i0 = int(t0*SR); y[i0:i0+len(y0)] += y0[:, None]
@@ -196,7 +199,7 @@ put('foley', leather(1.2, 181), at('S34', 5), 1.); put('foley', step_wood(.6, 4)
 # --- the ramp
 a = at('S37'); b = at('F1'); world('S37', 'S38', lambda d: wind(d, 191, lambda u: .75+.35*u, .12, 330), .80, .05, .05); put('foley', ride(b-a, lambda u: 7.+10*u*.9, 'board', 192, rattle=1.), a, .62)
 for i, (sh, sf) in enumerate((('F1', 'gravel'), ('F2', 'gravel'), ('F3', 'wet'), ('F4', 'snow'))): put('fx', whoosh(.60, .5, 200, 4200, 193+i, ((-.8, .8), (.8, -.8))[i % 2]), at(sh)-.30, .55); put('foley', ride(.625, lambda u: 9., sf, 197+i, rattle=.8), at(sh), .7)
-a, b = at('S38'), at('S39', 34); put('foley', ride(b-a, lambda u: 10.5, 'board', 201, rattle=1.1), a, .72); put('foley', flap(.8, 1.2, 202, 60, 620), at('S38', 15), .95); put('foley', cloth(2.4, 16, 1.3, 203), at('S38', 1), .7)
+a, b = at('S38'), at('S39', 34); put('foley', ride(b-a, lambda u: 10.5, 'board', 201, rattle=1.1), a, .72); put('fx', flap(.85, 1.6, 202, 70, 900), at('S38', 15), 1.7); put('fx', whoosh(1.2, .5, 180, 2600, 204, (-.5, .5)), at('S38', 27)-.6, .55); put('foley', cloth(2.4, 16, 1.3, 203), at('S38', 1), .7)
 a, b = at('S39', 34), at('black2'); d = b-a; n = int(d*SR); put('amb2', wind(d, 211, lambda u: .62+.3*u, .10, 220)*env(n, .12, .02), a, .85); put('fx', whoosh(1.5, .22, 70, 700, 212, (0, .2)), a-.28, .62)
 t = 0.; k = 0
 while t < d-.1: put('foley', click(1500, .016, .8, 0), a+t, .42*(1-.5*t/d), .1); t += .085+.03*t; k += 1                                                                                                      # freewheel, slowed down

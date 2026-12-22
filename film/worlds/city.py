@@ -12,7 +12,17 @@ def fish(at, S=1., flip=1, col=(1., .16, .34), c2=(.10, .75, 1.)):
     for i in range(4):
         for j in range(3-(i % 2)): a = np.linspace(-1.2, 1.2, 14); cx, cz = -.72+i*.30, (j-1+.5*(i % 2))*.27; sc.append(q(cx+.13*np.cos(a), cz+.13*np.sin(a)))
     a = np.linspace(0, 2*np.pi, 24); neon('fishB', sc+[q(.86+.085*np.cos(a), .14+.085*np.sin(a))]+[q(1.55+.12*k+r*np.cos(a), .10+.34*k+r*np.sin(a)) for k, r in enumerate((.07, .10, .14))], c2, .018*S, 14.)
-def build(frames, x0=-14, x1=95, rain=9000, rc=None, fishat=None, seed=11):
+def hanging_fish(at, face, k=1., glow=.42, S=.17):
+    """the same fish as a small double-sided shop sign on an iron bracket, turned towards `face`"""
+    n0 = set(bpy.data.objects); fish((0, 0, 0), S, -1); text('fishtx', 'FRESH FISH', (1., .62, .12), (0, 0, -.185), (np.pi/2, 0, 0), .088, 13., .0034); im = material('iron', None, Base_Color=(.03, .03, .035), Metallic=1., Roughness=.45); v, f = merge([tube([V(-.42, .012, .20), V(.42, .012, .20)], .007, 8), tube([V(-.30, .012, .20), V(-.30, .012, .085)], .003, 6), tube([V(.24, .012, .20), V(.24, .012, .085)], .003, 6), tube([V(.42, .012, .20), V(.52, .012, .27), V(.55, .012, .40)], .007, 8), tube([V(-.30, .012, -.085), V(-.30, .012, -.13)], .002, 6), tube([V(.24, .012, -.085), V(.24, .012, -.13)], .002, 6)]); mesh_obj('bracket', v, f, im); e = empty('hang'); d = nrm(np.asarray(face, float)*V(1, 1, 0)); e.location = tuple(at); e.rotation_euler = (0, 0, math.atan2(d[1], d[0])+np.pi/2)
+    e.scale = (k,)*3
+    for o in set(bpy.data.objects)-n0-{e}:
+        o.parent = e
+        for sl in o.material_slots:
+            for nd in sl.material.node_tree.nodes:
+                if nd.type == 'EMISSION': nd.inputs['Strength'].default_value *= glow
+    return e
+def build(frames, x0=-14, x1=95, rain=9000, rc=None, fishat=None, seed=11, hang=None):
     rng = np.random.default_rng(seed)
     def asph(nt, b):
         p = nt.geo('Position'); n = nt.noise(p, .42, 6., .55); n2 = nt.noise(p, 46., 5., .7); pud = nt.rng(n, .47, .56, 1., 0., True); c = nt.mix(nt.rng(n2, .3, .7), (.012, .013, .016), (.036, .037, .042)); y = nt.m('ABSOLUTE', nt.sep(p)[1]); x = nt.sep(p)[0]; ln = nt.m('MULTIPLY', nt.m('LESS_THAN', y, .06), nt.m('LESS_THAN', nt.m('FRACT', nt.m('MULTIPLY', x, .2)), .5)); c = nt.mix(nt.m('MULTIPLY', ln, nt.rng(n2, .3, .5)), c, (.40, .38, .32)); nt.set(b.inputs['Base Color'], nt.mix(pud, c, (.004, .004, .006))); nt.set(b.inputs['Roughness'], nt.mix(pud, nt.mix(n2, (.16,)*3, (.36,)*3), (.012,)*3))

@@ -11,7 +11,7 @@ def S25(c):
     R = Ride(cruise(4.2, 0, 14.), storm.path, gear=2.2, wob_amp=.14); st = lambda f: R.state(f)[0]['root']; T = lambda f: st(f)[:3, 3]
     W = storm.build(c.fr, hits=((9, 1.), (40, .6)), bolt=dict(at=(330, 420, 210), L=230, r=1.1, hit=9), wave=3.4, rain=16000, rc=lambda f: T(f)+V(-2, -8, 1.5)); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.7, 14.); face(p, f, (), **EMO['strain']); return dict(pose=p, wind=V(-9., -4., .5), crab=dict(out=.4), **q)
-    c.actor(fn, detail=.6); headlamp(c, st, c.fr, 90, 40, k=.20, length=8.); Cam(30).bake(c.fr, lambda f: V(lerp(T(f)[0], T(30)[0], .4)-7.5, -17.5+f*.02, 5.4+.35*math.sin(f*.05)), lambda f: V(lerp(T(f)[0], T(30)[0], .4)+3.4, 0, 4.3), roll=lambda f: 1.6*math.sin(f*.06), shake=1.1, sfreq=.08)
+    c.actor(fn, detail=.6); headlamp(c, st, c.fr, 90, 40, k=.07, length=7.); follow(st, c.fr, V(-1.6, 3.4, 2.6), 420, (.62, .80, 1.), V(.1, 0, 1.0), 1.); follow(st, c.fr, V(1.0, -4.0, 3.2), 160, (.55, .72, .95), V(.1, 0, 1.0), 1.5); Cam(38).bake(c.fr, lambda f: V(lerp(T(f)[0], T(30)[0], .4)-7.5, -17.5+f*.02, 5.4+.35*math.sin(f*.05)), lambda f: V(lerp(T(f)[0], T(30)[0], .4)+3.4, 0, 4.3), roll=lambda f: 1.6*math.sin(f*.06), shake=1.1, sfreq=.08)
 @shot('storm')
 def S26(c):
     R = Ride(cruise(2.2, 0, 20.), storm.path, gear=1.8, wob_amp=.22, wob_f=.10); st = lambda f: R.state(f)[0]['root']
@@ -41,7 +41,7 @@ def S28(c):
     def fe(f):
         if f <= rip: P, Rr = flag_at(fn(f), f*1.6); return P, Rr
         P, Rr = flag_at(fn(rip), rip*1.6); t = (f-rip)/24.; Q = catmull(np.array([np.linalg.inv(st(rip))[:3, :3]@(P-st(rip)[:3, 3]), V(.62, .30, 1.16), V(.52, .80, 1.50), V(.36, 1.02, 1.66), V(-.10, 1.75, 1.98), V(-1.3, 3.6, 2.7), V(-3.2, 6.4, 3.9)]), 241); u = float(np.interp(f, [rip, rip+4, rip+9, rip+14, rip+20, rip+28, rip+38], np.linspace(0, len(Q)-1, 7))); i = min(int(u), len(Q)-2); return rel(st(f), lerp(Q[i], Q[i+1], u-i))+V(0, .05*math.sin(t*11), .04*math.sin(t*13))*min(1, t*3), Rx(t*6)@Rz(t*4.5)@Rr
-    loose_feather(c.fr, fe, .19); P0 = st(22)[:3, 3]; Cam(29, 3.2).bake(c.fr, lambda f: rel(st(f), V(1.80, -.72, 1.02)), lambda f: rel(st(f), lerp(V(.36, .02, 1.02), V(.20, .36, 1.34), float(smooth(f, rip, rip+12)))), roll=lambda f: 2.5*math.sin(f*.13), shake=1.6, sfreq=.12, focus=lambda f: lerp(rel(st(f), V(.50, -.05, .95)), rel(st(f), V(.18, 0, 1.38)), float(smooth(f, rip+1, rip+7))))
+    loose_feather(c.fr, fe, .19); P0 = st(22)[:3, 3]; Cam(28, 3.2).bake(c.fr, lambda f: rel(st(f), V(1.98, -.79, 1.04)), lambda f: rel(st(f), lerp(V(.36, .02, 1.17), V(.20, .36, 1.34), float(smooth(f, rip, rip+12)))), roll=lambda f: 2.5*math.sin(f*.13), shake=1.6, sfreq=.12, focus=lambda f: lerp(rel(st(f), V(.50, -.05, .95)), rel(st(f), V(.18, 0, 1.38)), float(smooth(f, rip+1, rip+7))))
     keyarea(P0+V(2.0, -2.8, 2.6), 60, (.62, .80, 1.), P0+V(.2, 0, 1.2), 1.2); keyarea(P0+V(-2.2, 1.6, 2.6), 170, (.55, .72, .95), P0+V(0, 0, 1.2), 1.)
 @shot('storm')
 def S29(c):
@@ -76,16 +76,18 @@ def S31(c):
     W = beach.build(c.fr); c.fog = W['fog']; at = (-.6, -1.2); h = .95
     def fn(f):
         p, M = sit(f, *at, h, 1.5); a = float(smooth(f, 8, 26)*(1-smooth(f, 40, 66))); sg = math.exp(-((f-44)/7.)**2); face(p, f, (20, 47), **emo(f, [(1, 'grief'), (10, 'sad'), (46, 'grief')], 12)); p['hpitch'] = lerp(-40, 8, a); p['head'] = p['head']+V(lerp(.05, .0, a), 0, lerp(-.10, .08, a)+.02*sg); p['pitch'] += 4*sg; p['hyaw'] = lerp(-6, 10, a); p['pouch'] = .4+.12*sg; p['gpitch'] = lerp(-12, 10, a); return dict(pose=p, root=M, wind=V(-1.4, -.6, 0), bike=bike_down(-3.4, -2.4, .6), crab=dict(out=0.), floor=float(beach.gz(*at)))
-    c.actor(fn); F = V(math.cos(h), math.sin(h), 0); Sx = V(-F[1], F[0], 0); P0 = V(*at, float(beach.gz(*at))); Cam(48, 2.6).bake(c.fr, moving(P0+F*2.35-Sx*1.15+V(0, 0, .52), P0+F*2.10-Sx*1.05+V(0, 0, .56), 75, 'lin'), lambda f: P0+V(.02, 0, .60), shake=.25, focus=lambda f: P0+F*.18+V(0, 0, .78)); keyarea(P0+F*1.2+Sx*2.4+V(0, 0, 1.6), 26, (.86, .93, 1.), P0+V(0, 0, .7), 1.4)
+    c.actor(fn); F = V(math.cos(h), math.sin(h), 0); Sx = V(-F[1], F[0], 0); P0 = V(*at, float(beach.gz(*at))); Cam(48, 2.6).bake(c.fr, moving(P0+F*2.35-Sx*1.15+V(0, 0, .52), P0+F*2.10-Sx*1.05+V(0, 0, .56), 75, 'lin'), lambda f: P0+V(.02, 0, .67), shake=.25, focus=lambda f: P0+F*.18+V(0, 0, .78)); keyarea(P0+F*1.2+Sx*2.4+V(0, 0, 1.6), 26, (.86, .93, 1.), P0+V(0, 0, .7), 1.4)
 @shot('after')
 def S32(c):
     """He knocks on the bell. Nothing. He turns away. ... ding."""
     W = beach.build(c.fr); c.fog = W['fog']; tap, tap2, ding = 24, 33, 75; BM = bike_down(0., -1.6, 2.7, 52., .03); q0 = dict(root=BM, bike=BM, steer=-.10); bell = front_pt(q0, bk.BELL); BR = BM[:3, :3]@rot(bk.STEER, -.10); up = BR@V(0, 0, 1.); fw = BR@V(1., 0, 0); lf = BR@V(0, 1., 0); top = bell+up*.034
     hd = nrm(V(up[0], up[1], 0)); a = math.atan2(-hd[1], -hd[0])
-    def pose(f):
+    def pose(f, fz=None):
         p, M = stand(f, V(0, 0, 0), a, .6); away = float(smooth(f, 48, 66)); k = max(math.exp(-((f-tap)/1.8)**2), math.exp(-((f-tap2)/1.8)**2)); face(p, f, (12, 44), **EMO['grief'])
-        p.update(pitch=24., head=V(.30, 0, .70), hpitch=-20-7*k, neck0=1.2, wingL='slump', wingR='slump'); R_, hp = Pelican.head_frame(None, p); tipw = rig.xf(M, (hp+R_@V(.452, 0, -.045))[None])[0]; aim = top+up*lerp(.055, .004, k)+V(0, 0, .02*(1-k)); off = aim-tipw+lerp(V(0, 0, 0), -hd*.55+V(0, 0, .30), away)
-        M = M.copy(); M[:3, 3] += off; return p, M
+        p.update(pitch=24., head=V(.30, 0, .70), hpitch=-20-7*k, neck0=1.2, wingL='slump', wingR='slump'); R_, hp = Pelican.head_frame(None, p); tipw = rig.xf(M, (hp+R_@V(.452, 0, -.045))[None])[0]; aim = top+up*lerp(.055, .004, k)+V(0, 0, .02*(1-k)); M = M.copy(); M[:3, 3] += aim-tipw
+        if away > 0 and fz is None:                       # feet stay where they were: only the neck unbends, up and out of frame
+            M = pose(48, True)[1]; p['head'] = p['head']+V(-.26, 0, .46)*away; p['hpitch'] += -8*away; p['hyaw'] = 34*away
+        return p, M
     def fn(f):
         p, M = pose(f); k = max(0, f-ding); ring = .0016*math.sin(k*2.6)*math.exp(-k/9.) if f >= ding else 0.; o = float(smooth(f, ding+5, ding+15)); jl = .0007*sum(math.sin((f-t)*2.9)*math.exp(-(f-t)/2.) for t in (tap, tap2) if f >= t); lift = .019*float(smooth(f, ding-2, ding+1)*(1-smooth(f, ding+1, ding+6)*.55))
         return dict(pose=p, root=M, bike=BM, steer=-.10, wind=V(-.7, -.4, 0), crab=dict(out=.22*float(smooth(f, ding-5, ding))+.78*o, look=.5*float(smooth(f, ding+16, ding+22)), blink=blink(f, (ding+13, ding+24)), claw=.7*float(smooth(f, ding+18, ding+24)), ph=f*.3 if o > 0 else 0., dome=lift+ring+jl), floor=-.5)
@@ -98,7 +100,7 @@ def S33(c):
         p, M = stand(f, V(*at, float(beach.gz(*at))), h); t = float(smooth(f, 5, 15)); r = float(smooth(f, 44, 60)); face(p, f, (3, 27, 31), **emo(f, [(1, 'grief'), (7, 'awe'), (32, 'joy'), (52, 'fierce')], 8))
         p.update(pitch=lerp(28, 46, r), head=V(lerp(.24, .13, r), 0, lerp(.92, 1.17, r)), hpitch=lerp(-34, -14, t)+10*r, hyaw=lerp(34, -4, t), hroll=float(Track([(1, 0), (14, 0), (23, 15, 'back'), (38, 15), (48, 0, 'back')])(f)), ruffle=lerp(.42, .1, r)+.5*math.exp(-((f-50)/4.)**2)*math.sin(f*2.), wingL='fold', wingR='fold', gpitch=lerp(-10, -4, r), breath=1.2*math.sin(r*np.pi)); return p, M
     def fn(f): p, M = pose(f); return dict(pose=p, root=M, wind=V(-1.2-2.4*warm(f), -.7, .1), bike=bike_down(1.9, -2.9, 2.7), crab=dict(out=1.), floor=float(beach.gz(*at)))
-    c.actor(fn); F = V(math.cos(h), math.sin(h), 0); Sx = V(-F[1], F[0], 0); P0 = V(*at, float(beach.gz(*at))); tg = lambda f: head_pt(*pose(f), loc=(.10, 0, 0)); Cam(52, 2.6).bake(c.fr, moving(P0+F*1.62-Sx*.42+V(0, 0, .70), P0+F*1.46-Sx*.40+V(0, 0, .82), 75), lambda f: lerp(tg(25), tg(f), .8)-V(0, 0, .02), shake=.3, focus=lambda f: head_pt(*pose(f), loc=(.055, -.03, .015)))
+    c.actor(fn); F = V(math.cos(h), math.sin(h), 0); Sx = V(-F[1], F[0], 0); P0 = V(*at, float(beach.gz(*at))); tg = lambda f: head_pt(*pose(f), loc=(.10, 0, 0)); Cam(52, 2.6).bake(c.fr, moving(P0+F*1.62-Sx*.42+V(0, 0, .70), P0+F*1.30-Sx*.36+V(0, 0, .86), 75), lambda f: lerp(tg(25), tg(f), .8)-V(0, 0, .02+.10*float(smooth(f, 44, 62))), shake=.3, focus=lambda f: head_pt(*pose(f), loc=(.055, -.03, .015)))
     L = keyarea(P0+F*1.5+Sx*2.0+V(0, 0, 1.55), 0, (1., .62, .32), P0+V(0, 0, 1.), .5); anim_light(L, c.fr, [95*warm(f) for f in c.fr]); keyarea(P0+F*1.4-Sx*1.8+V(0, 0, 1.4), 9, (.80, .90, 1.), P0+V(0, 0, .9), 1.)
 
 # ------------------------------------------------------------------ resolve
@@ -146,7 +148,7 @@ def S39(c):
     R = Ride(lambda f: E_+(f-J)/24.*slow*v, path, gear=3.2); st = lambda f: R.state(f)[0]['root']; W = clouds.build(c.fr); c.fog = W['fog']
     def fn(f):
         q, cr, M = R.state(f); p = R.body(f, cr, .5, -4.); face(p, f, (), **EMO['awe']); a = float(smooth(f, J+18, J+46)); b = float(smooth(f, J+46, J+74)); p['wingL'] = p['wingR'] = [('spread', 1.), ('up', .45+.55*float(smooth(f, J-6, J+16))*(1-a)+.2*b+.001), ('down', .55*a*(1-b)+.001)]; p['flap'] = -.5*float(smooth(f, J+18, J+30)*(1-smooth(f, J+40, J+50))); p['head'] = p['head']+V(.03, 0, .05); p['hpitch'] = 12.; p['tail'] = 1.; p['jaw'] = 5.; return dict(pose=p, wind=V(-9., .9, .6), crab=dict(out=1., claw=1., pitch=.2, ph=f*.3), **q)
-    c.actor(fn, slow=slow); zc = float(clouds.ramp_z(E_-4.4)); Cam(30, 5.6).bake(c.fr, moving(V(E_-4.6, -1.05, zc+.42), V(E_-3.7, -.98, zc+.50), 105, 'lin'), lambda f: V(E_+7., lerp(-.05, .35, float(smooth(f, 1, 105))), lerp(1.55, 3.05, float(smooth(f, 10, 100)))), shake=.35, focus=lambda f: V(lerp(E_-1., E_+3.2, float(smooth(f, 1, 100))), 0, 2.))
+    c.actor(fn, slow=slow); zc = float(clouds.ramp_z(E_-4.4)); Cam(30, 5.6).bake(c.fr, moving(V(E_-4.6, -1.05, zc+.42), V(E_-3.7, -.98, zc+.50), 105, 'lin'), lambda f: V(E_+7., lerp(-.05, .35, float(smooth(f, 1, 105))), lerp(1.75, 3.55, float(smooth(f, 12, 76)))), shake=.35, focus=lambda f: V(lerp(E_-1., E_+3.2, float(smooth(f, 1, 100))), 0, 2.))
     rng = np.random.default_rng(3); from pelican import blade
     for i in range(7):
         j = J-8+i*7; o0 = V(rng.uniform(-.2, .2), rng.uniform(-.8, .8), 1.35); w = rng.uniform(2., 5., 3); d0 = rng.uniform(-.5, .5, 3)
@@ -168,11 +170,11 @@ def S40(c):
     def pose(f):
         q, cr, M = R.state(f); p = R.body(f, cr, 2.2, 21., 1.9); lk = float(smooth(f, 70, 80)*(1-smooth(f, TF-4, TF+2))); face(p, f, (30, 88, 116, TF), **emo(f, [(1, 'strain'), (72, 'tired'), (TF, 'fierce')], 7)); p['hyaw'] = -34*lk; p['hpitch'] = -14-10*lk; p['gyaw'] = lerp(0, -18+34*float(smooth(f, 74, 100)), lk); p['gpitch'] = -14*lk; p['jaw'] = 6+3*math.sin(f*.5); p['hroll'] = 5*math.sin(f*.21); p['ruffle'] = .15*abs(math.sin(cr)); return p, M, q
     def fn(f): p, M, q = pose(f); return dict(pose=p, wind=V(-.9, .5, 0), **q)
-    c.actor(fn, crab=False); e = empty('walker'); C = Crab(e, c.A.bike['M']['brass'], walking=True); y = -.92; k = 1.55
+    c.actor(fn, crab=False); e = empty('walker'); C = Crab(e, c.A.bike['M']['brass'], walking=True); y = -1.60; k = 2.0
     X = lambda f: -.62+.0142*min(f, stop)-.0142*2.5*(1-math.exp(-max(0, f-stop)/2.5))*0.
     def cr(f): mv = f < stop; o = float(smooth(f, stop+2, stop+7)); t = max(0, f-ding); return dict(out=1., look=1.9*o, ph=min(f, stop)*1.15, claw=.95*float(smooth(f, ding+14, ding+20)*(1-smooth(f, 140, 146)))*(.7+.3*math.sin(f*.8)), blink=blink(f, (40, 101, 124)), pitch=.45*o), .017*float(smooth(f, ding-3, ding)*(1-smooth(f, ding+1, ding+7)))+(.0016*math.sin(t*2.6)*math.exp(-t/9.) if f >= ding else 0.)
     B = [C.build(**cr(f)[0]) for f in c.fr]; rig.attach_cache(C.body, np.array([b[0] for b in B]), c.fr[0]); rig.attach_cache(C.eye, np.array([b[2] for b in B]), c.fr[0]); rig.key_scalar(C.dome, 'location', 2, c.fr, [cr(f)[1] for f in c.fr]); sl = math.atan(hill.SL)
     def cm(f): M = np.eye(4); M[:3, :3] = Ry(-sl)*k; M[:3, 3] = V(X(f), y, float(hill.gz(X(f), y))+.024*k+.002*abs(math.sin(f*1.15))*(f < stop)); return M
     e.scale = (k,)*3
     rig.key_matrix(e, c.fr, [np.block([[Ry(-sl), cm(f)[:3, 3:]], [np.zeros((1, 3)), np.ones((1, 1))]]) for f in c.fr])
-    Cam(35, 6.3).bake(c.fr, lambda f: V(.62, -2.62, .43), lambda f: V(.18, .0, .74), roll=0, shake=.12, focus=lambda f: lerp(V(-.1, -.15, 1.), V(X(f), y, .2), .35*float(smooth(f, 40, 70)*(1-smooth(f, 112, 122)))))
+    Cam(25, 7.1).bake(c.fr, lambda f: V(.55, -3.50, .56), lambda f: V(.24, .0, .63), roll=0, shake=.12, focus=lambda f: lerp(V(-.1, -.15, 1.), V(X(f), y, .2), .35*float(smooth(f, 40, 70)*(1-smooth(f, 112, 122)))))

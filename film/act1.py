@@ -107,11 +107,13 @@ def S08(c):
         cr = dict(out=.25*float(smooth(f, pop-6, pop))+.75*o, look=lerp(-.6, .75, float(smooth(f, pop+22, pop+30)))-.5*float(smooth(f, 97, 102)), blink=blink(f, (pop+19, pop+36)), ph=f*.35 if o > .1 else 0., claw=.55*float(smooth(f, pop+30, pop+36))*(.6+.4*math.sin(f*.9)), dome=lift+ring, pitch=.25)
         return dict(pose=p, root=M, wind=V(-.8, -.5, 0), bike=BM, steer=st, crab=cr, floor=.03)
     c.actor(fn); BR = BM[:3, :3]@rot(bk.STEER, st); bell = rig.xf(BM, (bk.HEAD_B+rot(bk.STEER, st)@(bk.BELL-bk.HEAD_B))[None])[0]
-    a = np.linspace(0, 1, 12)[:, None]; t = np.linspace(0, 2*np.pi, 32, endpoint=False)[None]
-    cv = np.stack([.031*np.sin(a*1.25)*np.cos(t)*1.12, .031*np.sin(a*1.25)*np.sin(t)*1.12, .027*np.cos(a*1.25)+.0095*(1-a**3)*(1+.35*np.sin(3*t+a*4)*a+.25*np.sin(7*t+2)*a)+.0025*np.sin(a*9+2*t)*(1-a)], -1).reshape(-1, 3)
-    cv = np.vstack([cv, cv*V(.985, .985, .93)-V(0, 0, .002)]); fc = np.vstack([grid_faces(12, 32, True), grid_faces(12, 32, True)[:, ::-1]+384])
+    na, nt_ = 40, 96; a = np.linspace(0, 1, na)[:, None]; t = np.linspace(0, 2*np.pi, nt_, endpoint=False)[None]; reach = 1.02+.20*np.sin(2*t+.6)+.13*np.sin(5*t+2)+.06*np.sin(11*t); th = a*reach; n1 = fbm(np.cos(t)*a*3+5, np.sin(t)*a*3+5, 5, 3)-.5; n2 = fbm(np.cos(t)*a*14+5, np.sin(t)*a*14+5, 4, 9)-.5; thick = (.0085*np.sqrt(np.maximum(1-a**4, 0))*(1+1.1*n1+.5*n2)+.0016*n2*(1-a)+.0012)
+    cv = np.stack([(.0315+thick)*np.sin(th)*np.cos(t), (.0315+thick)*np.sin(th)*np.sin(t), (.027+thick*1.25)*np.cos(th)+.001], -1).reshape(-1, 3); ci = np.stack([.0312*np.sin(th)*np.cos(t), .0312*np.sin(th)*np.sin(t), .0268*np.cos(th)+.001], -1).reshape(-1, 3); K_ = na*nt_
+    cv = np.vstack([cv, ci]); gf = grid_faces(na, nt_, True); rimf = np.array([(K_-nt_+q, K_-nt_+(q+1) % nt_, 2*K_-nt_+(q+1) % nt_, 2*K_-nt_+q) for q in range(nt_)]); fc = np.vstack([gf, gf[:, ::-1]+K_, rimf])
+    def cs(nt, b): p = nt.tc('Object'); n = nt.noise(p, 900., 6., .7); n2 = nt.noise(p, 210., 5., .6); nt.set(b.inputs['Base Color'], nt.mix(nt.rng(n2, .3, .7), (.42, .47, .56), (.60, .63, .68))); nt.set(b.inputs['Normal'], nt.bump(nt.m('ADD', n, n2), .65, .0016))
+    csm = material('capsnow', cs, Roughness=.85, Specular_IOR_Level=.3)
     def cap(f): k = max(0, f-pop)/24.; q = Ry(1.6*k)@Rx(-3.8*k); return bell+(cv@q.T+V(-.35*k, -.55*k, .020*float(smooth(f, pop, pop+3))+.25*k-4.9*k*k))@BR.T
-    o = mesh_obj('bellcap', cap(1), fc, H['M']['snow']); rig.attach_cache(o, np.array([cap(f) for f in c.fr]), c.fr[0])
+    o = mesh_obj('bellcap', cap(1), fc, csm); rig.attach_cache(o, np.array([cap(f) for f in c.fr]), c.fr[0])
     d = nrm(V(-.52, -1.0, .34)); Cam(85, 3.6).bake(c.fr, moving(bell+d*.86, bell+d*.62, 105), lambda f: bell+V(0, 0, .008), shake=.25, focus=lambda f: bell+d*.026+V(0, 0, .004))
     L = keyarea(bell+V(1.6, -2.6, 1.0), 0, (1., .86, .62), bell, .35); anim_light(L, c.fr, [88*math.exp(-((f-32)/9.)**2)+15 for f in c.fr]); keyarea(bell+V(-.9, .7, .9), 9, (.45, .62, 1.), bell, .6)
     snowfall(c.fr, bell+V(0, -.1, .1), (1.5, 1.5, 1.2), 420, (-.25, .1, -.62), (.0014, .0036), .10, emit=.02); snowfall(c.fr, bell+V(0, 3., .6), (6, 5, 4), 2600, (-.3, .1, -.8), (.004, .009), .2, 11, emit=.02)
@@ -140,7 +142,7 @@ def S10(c):
         p['troll'] += w*16; p['hroll'] = -w*20; p['head'] = p['head']+V(0, w*.07, .02); p['jaw'] = 7*float(smooth(f, 5, 20)*(1-smooth(f, 40, 52)))+5*float(smooth(f, 60, 70))
         return dict(pose=p, wind=V(1.8+f*.05, .3, .2), crab=dict(out=lerp(.35, 1., float(smooth(f, 44, 60))), look=0., ph=f*.6, claw=float(smooth(f, 50, 60))*.9), **q)
     c.actor(fn)
-    Cam(27, 4.5).bake(c.fr, moving(V(-2.05, -.72, .42), V(-3.6, -.98, .55), 75, 'lin'), lambda f: V(lerp(2.6, -.9, smooth(f, 1, 75)), -.08, lerp(.78, .90, smooth(f, 1, 75))), shake=.9, focus=lambda f: V(4.6-R.s(f)-.1, 0, 1.0))
+    Cam(27, 4.5).bake(c.fr, moving(V(-2.05, -.72, .42), V(-3.6, -.98, .55), 75, 'lin'), lambda f: V(lerp(2.6, -.9, smooth(f, 1, 75)), -.08, lerp(.78, .90, smooth(f, 1, 55))+.26*float(smooth(f, 52, 75))), shake=.9, focus=lambda f: V(4.6-R.s(f)-.1, 0, 1.0))
     snowfall(c.fr, V(1, 0, 1.6), (9, 6, 3.6), 1800, (-.2, .3, -.6), (.003, .008), .2, emit=.05)
     rng = np.random.default_rng(5); N = 900; bt = rng.uniform(-10, 76, N); vv = np.stack([rng.uniform(-.5, .9, N), rng.choice([-1, 1], N)*rng.uniform(.1, .7, N), rng.uniform(.4, 1.5, N)], 1); sz = rng.uniform(.002, .007, N); b0 = np.array([4.6-R.s(x) for x in bt])
     def kick(f): t = np.maximum(0, (f-bt)/24.); P = np.stack([b0-.45+vv[:, 0]*t, -.1+vv[:, 1]*t, .05+vv[:, 2]*t-4.9*t*t], 1); return P, None, sz*((t > 0) & (P[:, 2] > .02))

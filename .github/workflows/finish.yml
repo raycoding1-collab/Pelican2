@@ -1,0 +1,49 @@
+name: finish
+on:
+  push:
+    paths: ['farm/finish.json']
+permissions: { contents: write, actions: read }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { matrix: '${{ steps.p.outputs.matrix }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 farm/finish.py plan
+  segment:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy: { fail-fast: false, max-parallel: 20, matrix: '${{ fromJSON(needs.plan.outputs.matrix) }}' }
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q OpenEXR opencv-python-headless numpy pillow
+          which ffmpeg || (sudo timeout 90 apt-get update -qq; sudo timeout 150 apt-get install -y -qq --no-install-recommends ffmpeg) >/dev/null
+          ffmpeg -version | head -1
+      - run: python3 farm/finish.py fetch ${{ matrix.shots }}
+      - run: python3 farm/finish.py seg ${{ matrix.a }} ${{ matrix.b }}
+      - uses: actions/upload-artifact@v4
+        with: { name: 'seg-${{ matrix.id }}', path: seg, retention-days: 14, compression-level: 0 }
+      - uses: actions/upload-artifact@v4
+        with: { name: 'qc-${{ matrix.id }}', path: qc, retention-days: 14, compression-level: 0 }
+  join:
+    needs: segment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'seg-*', path: segs }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'qc-*', merge-multiple: true, path: qc }
+      - run: |
+          which ffmpeg || (sudo timeout 90 apt-get update -qq; sudo timeout 150 apt-get install -y -qq --no-install-recommends ffmpeg) >/dev/null
+          python3 farm/finish.py join
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          N=$(python3 -c "import json;print(json.load(open('farm/finish.json'))['name'])"); T=$(python3 -c "import json;print(json.load(open('farm/finish.json')).get('tag','farm-previews'))")
+          tar cf "out/${N}_qc.tar" -C qc . ; ls -la out
+          gh release view "$T" -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create "$T" -R $GITHUB_REPOSITORY --prerelease --target "$GITHUB_SHA" --title "The Long Way South" --notes "4K master files."
+          gh release upload "$T" out/* -R $GITHUB_REPOSITORY --clobber

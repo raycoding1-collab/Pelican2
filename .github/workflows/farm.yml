@@ -27,7 +27,7 @@ jobs:
         with: { name: 'res-${{ matrix.id }}', path: out/res, retention-days: 7, compression-level: 0 }
       - if: always() && env.EXR == 'true'
         uses: actions/upload-artifact@v4
-        with: { name: 'exr-${{ matrix.id }}', path: out, retention-days: 30, compression-level: 0 }
+        with: { name: 'exr-${{ matrix.tag }}', path: out, retention-days: 30, compression-level: 0 }
   collect:
     needs: [plan, render]
     if: always() && needs.plan.outputs.exr != 'true'

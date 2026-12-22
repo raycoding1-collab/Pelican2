@@ -75,7 +75,7 @@ def S17(c):
 def F2(c):
     R = Ride(cruise(9., 0, 40.), desert.path, gear=3.4); W = desert.build(c.fr, dust=lambda f: V(R.s(f)-.5, -.8, .10), xr=(20, 110)); c.fog = W['fog']; st = lambda f: R.state(f)[0]['root']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.3, 16.); face(p, f, (), **EMO['fierce']); return dict(pose=p, wind=V(-9., .8, .3), crab=dict(out=.8), **q)
-    c.actor(fn); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.6, -1.05, .28)), lambda f: rel(st(f), V(1.5, .25, 1.10)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8)))
+    c.actor(fn); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.85, -1.20, .34)), lambda f: rel(st(f), V(1.5, .25, 1.36)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8)))
 
 # ------------------------------------------------------------------ city
 def headlamp(c, st, fr, e=60, spread=38, beam=True, col=(1., .74, .42), length=6.5, k=.30):
@@ -83,22 +83,24 @@ def headlamp(c, st, fr, e=60, spread=38, beam=True, col=(1., .74, .42), length=6
     if beam: b = cone_beam('hlc', length, .03, length*math.tan(D(spread*.42)), cone_mat('hlb', col, k, 2.2), c.A.bike['front']); b.location = o.location; b.rotation_euler = (0, .10, 0)
 @shot('city')
 def S18(c):
-    R = Ride(cruise(3.6, 0, 26.), lambda s: (V(46.-s, .55, .012), math.pi, 0.), gear=2.6); st = lambda f: R.state(f)[0]['root']; W = city.build(c.fr, -14, 62, rain=11000, rc=V(5.5, 0, 2.6)); c.fog = W['fog']
+    R = Ride(cruise(4.0, 0, 27.6), lambda s: (V(46.-s, .10, .012), math.pi, 0.), gear=2.6); st = lambda f: R.state(f)[0]['root']; W = city.build(c.fr, -14, 62, rain=11000, rc=V(5.5, 0, 2.6)); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, .7); face(p, f, (40,), **EMO['awe']); p['hyaw'] = 26*math.sin(f*.055-.6); p['hpitch'] = 5; return dict(pose=p, wind=V(3., .4, -.6), crab=dict(out=1., look=1.2*math.sin(f*.08)), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 34, k=.16); Cam(34, 2.8).bake(c.fr, moving(V(1.0, -1.25, .20), V(1.9, -1.05, .24), 75, 'lin'), lambda f: V(22, .35, lerp(2.5, 2.2, smooth(f, 1, 75))), shake=.25, focus=lambda f: st(f)[:3, 3]+V(0, 0, 1.))
+    c.actor(fn); headlamp(c, st, c.fr, 34, k=.12); follow(st, c.fr, V(.9, 1.9, 2.0), 95, (1., .28, .62), V(.1, 0, 1.0), .8); follow(st, c.fr, V(1.6, -2.0, 1.6), 60, (.35, .80, 1.), V(.1, 0, 1.0), .8); follow(st, c.fr, V(-1.8, .3, 2.6), 90, (1., .72, .50), V(0, 0, 1.1), .6); Cam(36, 2.8).bake(c.fr, moving(V(1.0, -1.05, .20), V(1.9, -.95, .24), 75, 'lin'), lambda f: V(22, .20, lerp(2.5, 2.75, smooth(f, 1, 75))), shake=.25, focus=lambda f: st(f)[:3, 3]+V(0, 0, 1.))
 @shot('city')
 def S19(c):
     """He has never seen anything so beautiful. It is a fish shop."""
-    X = 14.; W = city.build(c.fr, -6, 40, rain=8000, rc=V(X, .3, 2.2), fishat=X+1.6); c.fog = W['fog']; R = Ride(lambda f: X-.9+.9*float(smooth(f, -20, 26)), lambda s: (V(s, .7, .012), 0., 0.), gear=2.6)
+    X = 14.; W = city.build(c.fr, -6, 40, rain=8000, rc=V(X+.6, 1.2, 2.0)); c.fog = W['fog']; R = Ride(lambda f: X-.9+.9*float(smooth(f, -20, 26)), lambda s: (V(s, .7, .012), 0., 0.), gear=2.6)
+    P0 = V(X+.30, .7, 1.46); C0 = P0+V(1.86, 1.60, .27); dv = nrm(P0-C0); rt = nrm(np.cross(dv, V(0, 0, 1))); F = C0+dv*1.30-rt*.265+V(0, 0, .012)
     def pose(f):
-        q, cr, M = R.state(f); p = R.body(f, 1.2+.9*float(smooth(f, -20, 26)), .3); face(p, f, (37,), **emo(f, [(1, 'neutral'), (10, 'awe')], 10)); a = float(smooth(f, 4, 26)); p['hyaw'] = lerp(8, 48, a); p['hpitch'] = lerp(-6, 25, a); p['hroll'] = lerp(0, -7, a); p['gyaw'] = 12*a; p['gpitch'] = 13*a; g = math.exp(-((f-45)/4.5)**2); p['pouch'] = .40+.42*g; p['jaw'] = 4*a+5*g; p['head'] = p['head']+V(-.01, .03*a, .02*a-.03*g); p['footL'] = None; return p, M, q
-    def fn(f): p, M, q = pose(f); q = dict(q); q['crank'] = p['crank']; return dict(pose=p, wind=V(-.8, .5, -.8), crab=dict(out=1., look=1.3*float(smooth(f, 14, 24)), pitch=.6*float(smooth(f, 14, 24)), claw=.9*float(smooth(f, 24, 32))), **q)
-    c.actor(fn); hp = lambda f: head_pt(*pose(f)[:2], loc=(.08, 0, 0)); Cam(58, 2.2).bake(c.fr, moving(V(X+1.62, 1.28, 1.05), V(X+1.42, 1.22, 1.08), 60), lambda f: lerp(hp(30), hp(f), .5)+V(.02, 0, .02), shake=.45, focus=lambda f: head_pt(*pose(f)[:2], loc=(.045, .03, .016)))
+        q, cr, M = R.state(f); p = R.body(f, 1.2+.9*float(smooth(f, -20, 26)), .3); face(p, f, (6, 40), **emo(f, [(1, 'neutral'), (11, 'awe')], 9)); a = float(smooth(f, 7, 24)); p['hyaw'] = lerp(-14, 22, a); p['hpitch'] = lerp(-10, 9, a); p['hroll'] = lerp(0, -9, a)+4*float(smooth(f, 30, 44)); p['gyaw'] = 8*a; p['gpitch'] = 8*a; g = math.exp(-((f-45)/4.5)**2); p['pouch'] = .40+.42*g; p['jaw'] = 5*a+5*g; p['head'] = p['head']+V(.02*a, .02*a, .035*a-.03*g); p['crest'] = lerp(.25, .9, a); p['footL'] = None; return p, M, q
+    def fn(f): p, M, q = pose(f); q = dict(q); q['crank'] = p['crank']; return dict(pose=p, wind=V(-.8, .5, -.8), crab=dict(out=1., look=.5*float(smooth(f, 14, 24)), pitch=.6*float(smooth(f, 14, 24)), claw=.9*float(smooth(f, 24, 32))), **q)
+    c.actor(fn); city.hanging_fish(F, C0-F, .70); lamp(tuple(F+V(0, 0, .02)+nrm(P0-F)*.12), 13, (1., .20, .40), .22); lamp(tuple(F+nrm(P0-F)*.12+rt*.12-V(0, 0, .12)), 7, (1., .62, .22), .15); lamp(tuple(P0+V(.5, -1.7, .7)), 30, (.20, .72, 1.), .5); lamp(tuple(P0+V(-1.6, .6, 1.2)), 45, (.70, .45, 1.), .5)
+    Cam(46, 3.2).bake(c.fr, lambda f: C0+V(-.10, -.085, 0)*float(smooth(f, 1, 60)), lambda f: C0+dv*2.4-rt*.15-V(0, 0, .02), shake=.4, focus=lambda f: lerp(F, head_pt(*pose(f)[:2], loc=(.05, .03, .016)), float(smooth(f, 2, 14))))
 @shot('city')
 def F3(c):
     R = Ride(cruise(8.5, 0, 8.), city.path, gear=3.2, lean=lambda f: .22); st = lambda f: R.state(f)[0]['root']; W = city.build(c.fr, -8, 60, rain=9000, rc=V(14, 0, 2.6)); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.2, 14.); face(p, f, (), **EMO['fierce']); return dict(pose=p, wind=V(-8., .5, 0), crab=dict(out=.8), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 34, k=.12); spray(c, lambda f: rel(st(f), V(.44, 0, .02)), 5200, 5.2); Cam(26, 3.5).bake(c.fr, lambda f: rel(st(f), V(1.55, -1.25, .16)), lambda f: rel(st(f), V(.1, .15, .62)), roll=-5, shake=1.6, sfreq=.2, focus=lambda f: rel(st(f), V(.3, 0, .5)))
+    c.actor(fn); headlamp(c, st, c.fr, 34, k=.12); spray(c, lambda f: rel(st(f), V(.44, 0, .02)), 5200, 5.2); follow(st, c.fr, V(1.4, -1.8, 1.8), 60, (.40, .80, 1.), V(.1, 0, 1.0), .8); Cam(25, 3.5).bake(c.fr, lambda f: rel(st(f), V(1.95, -1.50, .22)), lambda f: rel(st(f), V(.12, .10, .90)), roll=-5, shake=1.6, sfreq=.2, focus=lambda f: rel(st(f), V(.3, 0, .5)))
 def spray(c, at, n=4000, v=4., seed=4, col=(.75, .80, .90), z=.01):
     rng = np.random.default_rng(seed); bt = rng.uniform(-14, c.n+2, n); sd = rng.choice([-1, 1], n); v0 = np.stack([rng.uniform(1., 5.5, n), sd*rng.uniform(.5, 1., n)*v*.62*rng.random(n)**.6, rng.uniform(.1, .62, n)*v*rng.random(n)**.5], 1); P0 = np.array([at(x) for x in bt]); sz = .0016+.0058*rng.random(n)**3
     def fn(f): t = np.maximum(0, (f-bt)/24.); P = P0+v0*t[:, None]-V(0, 0, 4.9)*(t*t)[:, None]; return P, None, sz*((t > 0) & (P[:, 2] > z))
@@ -109,7 +111,7 @@ def spray(c, at, n=4000, v=4., seed=4, col=(.75, .80, .90), z=.01):
 def S21(c):
     R = Ride(cruise(1.25, 0, 8.), mountain.road, gear=1.7, wob_amp=.12); st = lambda f: R.state(f)[0]['root']; W = mountain.pass_world(c.fr); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 2.1, 20., 1.7); face(p, f, (22, 46), **EMO['strain']); p['tiltL'] = p['tiltR'] = -18; p['btiltL'] = p['btiltR'] = -20; p['ruffle'] = .35+.12*math.sin(f*1.3); p['hpitch'] = -14+3*math.sin(cr*2); p['hroll'] = 5*math.sin(f*.23); p['head'] = p['head']+V(0, 0, -.03); return dict(pose=p, wind=V(-13., 4.5, .6), crab=dict(out=.30, blink=.8, ph=f*.9), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 46, 44, k=.55, length=5.); b = c.A.bike; m = [x for x in bpy.data.materials if x.name == 'snowrock'][0]; bikesnow(c, m, .6)
+    c.actor(fn); headlamp(c, st, c.fr, 46, 44, k=.20, length=5.); b = c.A.bike; m = [x for x in bpy.data.materials if x.name == 'snowrock'][0]; bikesnow(c, m, .6)
     follow(st, c.fr, V(1.9, -1.9, 1.9), 60, (.74, .86, 1.), V(.1, 0, 1.1), .9); follow(st, c.fr, V(-1.6, 1.5, 2.), 60, (.62, .78, 1.), V(0, 0, 1.1), .9); Cam(40, 3.).bake(c.fr, lambda f: rel(st(f), V(2.55, -.95, .62)), lambda f: rel(st(f), V(.14, 0, 1.02)), shake=1.0, sfreq=.10, focus=lambda f: rel(st(f), V(.24, 0, 1.15))); ct = lambda f: rel(st(f), V(.9, 0, 1.))
     snowfall(c.fr, ct, (4.6, 3.6, 3.), 5200, (-9.5, 3.6, -1.3), (.0022, .0065), .35, emit=.10); snowfall(c.fr, lambda f: ct(f)-V(5, 0, 0), (12, 10, 7), 9000, (-9.5, 3.6, -1.3), (.005, .012), .4, 6, emit=.10)
 @shot('snow')
@@ -122,7 +124,7 @@ def S22(c):
 def F4(c):
     R = Ride(cruise(9., 0, 30.), lambda s: (lambda q: (q[0], q[1], q[2]))(mountain.road(s)), gear=3.); st = lambda f: R.state(f)[0]['root']; W = mountain.pass_world(c.fr); c.fog = dict(W['fog'], density=.026); follow(st, c.fr, V(1.9, 1.9, 1.9), 60, (.74, .86, 1.), V(.1, 0, 1.1), .9)
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.6, 20.); face(p, f, (), **EMO['fierce']); return dict(pose=p, wind=V(-12., 3., .6), crab=dict(out=.6), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 60, 44, k=.5); m = [x for x in bpy.data.materials if x.name == 'snowrock'][0]; spray(c, lambda f: rel(st(f), V(.45, 0, .03)), 5200, 4.5, 6, (.9, .94, 1.), -99); Cam(24, 4.).bake(c.fr, lambda f: rel(st(f), V(2.15, 1.05, .34)), lambda f: rel(st(f), V(.0, 0, 1.0)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(.2, 0, .9))); snowfall(c.fr, lambda f: rel(st(f), V(.9, 0, 1.)), (5, 4, 3.4), 4200, (-9., 3., -1.3), (.0025, .007), .35, emit=.10)
+    c.actor(fn); headlamp(c, st, c.fr, 60, 44, k=.16, length=4.5); m = [x for x in bpy.data.materials if x.name == 'snowrock'][0]; spray(c, lambda f: rel(st(f), V(.45, 0, .03)), 5200, 4.5, 6, (.9, .94, 1.), -99); Cam(24, 4.).bake(c.fr, lambda f: rel(st(f), V(2.15, 1.05, .34)), lambda f: rel(st(f), V(.0, 0, 1.0)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(.2, 0, .9))); snowfall(c.fr, lambda f: rel(st(f), V(.9, 0, 1.)), (5, 4, 3.4), 4200, (-9., 3., -1.3), (.0025, .007), .35, emit=.10)
 
 # ------------------------------------------------------------------ salt flats
 @shot('salt')

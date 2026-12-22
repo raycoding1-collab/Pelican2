@@ -27,7 +27,10 @@ def build(frames, sd=V(-.42, -.88, .17), dust=None, bush=5200, xr=(-30, 130)):
 def puffs(frames, pos, col, n=260, seed=3, size=.16, life=2.6, rise=.35, span=(-60, 140), amt=.42, emit=0.):
     """dust: soft camera-independent balls with fresnel-faded alpha"""
     from crab import sph
-    def b(nt, bs): lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = nt.m('POWER', nt.m('SUBTRACT', 1., lw.outputs['Facing']), 2.2); nz = nt.rng(nt.noise(nt.geo('Position'), 3.2, 6., .62), .30, .70); nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', nt.m('MULTIPLY', f, nz), nt.m('MULTIPLY', nt.attr('fade'), amt)))
+    def b(nt, bs): lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = nt.m('POWER', nt.m('SUBTRACT', 1., lw.outputs['Facing']), 2.2); nz = nt.rng(nt.noise(nt.geo('Position'), 3.2, 6., .62), .30, .70); nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', nt.m('MULTIPLY', f, nz), amt))
+    b0 = b
+    def b(nt, bs):
+        b0(nt, bs); v = nt.t.nodes.new('ShaderNodeValue'); v.name = 'now'; age = nt.m('DIVIDE', nt.m('SUBTRACT', v.outputs[0], nt.attr('bt')), 24.*life); fade = nt.m('POWER', nt.m('SUBTRACT', 1., nt.m('MINIMUM', nt.m('MAXIMUM', age, 0.), 1.)), 1.3); old = bs.inputs['Alpha'].links[0].from_socket; nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', old, fade))
     m = material('dust', b, Base_Color=col, Roughness=1., Specular_IOR_Level=0., Emission_Color=(*col, 1), Emission_Strength=emit); rng = np.random.default_rng(seed); bt = rng.uniform(*span, n); v0 = np.stack([rng.uniform(.2, 1.2, n), rng.normal(0, .35, n), rng.uniform(.1, .7, n)], 1); P0 = np.array([pos(x) for x in bt]); bv, bf = sph((0, 0, 0), (1, 1, .8), 12, 18); sz = rng.uniform(.6, 1.4, n)*size
     def fn(f): k = np.maximum(0, (f-bt)/24.); a = np.clip(k/life, 0, 1); return P0+v0*(1-np.exp(-k*1.6))[:, None]/1.6+V(0, 0, rise)*a[:, None]*.8, None, np.where((k > 0) & (a < 1), sz*(.35+3.2*a**.6), 1e-4)
-    o = particles('dustp', frames, fn, bv, bf, m, attrs=dict(fade=np.repeat(1-np.clip((frames[len(frames)//2]-bt)/24./life, 0, 1), len(bv))**1.3)); o.visible_shadow = False; return o
+    o = particles('dustp', frames, fn, bv, bf, m, attrs=dict(bt=np.repeat(bt, len(bv)))); o.visible_shadow = False; anim_socket(m.node_tree, 'nodes["now"].outputs[0].default_value', list(frames), list(frames)); return o
