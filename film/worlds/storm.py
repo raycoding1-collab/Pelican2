@@ -20,7 +20,7 @@ def build(frames, hits=(), bolt=None, wave=3.0, rain=None, rc=None, x0=-45, x1=1
             if rng.random() < .80: it.append((V(x+.3, sd*2.12, DECK+.22), V(1.05+rng.uniform(-.1, .1), .42, .42), Rz(rng.normal(0, .03))))
     boxes('causeway', it, sm, .035); wm = water_mat((.004, .012, .014), (.020, .062, .056), .07, .9, 1.6, foam=2.1); sea(15, 95, (4, 4), wave, 1.15, 24., .35, D(70), 5., 1.05, wm, 0., frames=frames, foam_cov=.12, small=.01, loc=(30, 0), seed=3)
     far = mesh_obj('farsea', [(-9000, -9000, -1.6), (9000, -9000, -1.6), (9000, 9000, -1.6), (-9000, 9000, -1.6)], [(0, 1, 2, 3)], wm); w = sky((.030, .040, .050), (.110, .135, .140), V(.6, .7, .25), (.35, .42, .40), .35, 4., 0, .9999, [dict(scale=.42, cover=.80, soft=.55, col=(.120, .145, .150), shade=(.018, .024, .030), height=.13, stretch=1.5, edge=.2, seed=5, warp=.7), dict(scale=1.6, cover=.52, soft=.45, col=(.10, .12, .125), shade=(.030, .038, .044), height=.10, stretch=2.2, edge=.1, seed=9, alpha=.8, warp=.8)], strength=1.)
-    base = 1.05; anim_socket(w.node_tree, 'nodes["Background"].inputs[1].default_value', frames, [base*(1+3.4*flash_at(f, hits)) for f in frames]); L = sun(V(.55, .75, .42), 0., (.72, .84, 1.), 1.5); anim_light(L, frames, [.42+13.*flash_at(f, hits) for f in frames])
+    base = .74; anim_socket(w.node_tree, 'nodes["Background"].inputs[1].default_value', frames, [base*(1+3.4*flash_at(f, hits)) for f in frames]); L = sun(V(.55, .75, .42), 0., (.72, .84, 1.), 1.5); anim_light(L, frames, [.42+13.*flash_at(f, hits) for f in frames])
     if bolt is not None:
         P = []; r2 = np.random.default_rng(bolt.get('seed', 7)); at = np.asarray(bolt['at'], float)
         def br(p, d, L, r, lv):
@@ -32,14 +32,31 @@ def build(frames, hits=(), bolt=None, wave=3.0, rain=None, rc=None, x0=-45, x1=1
         br(at, V(.05, .02, -1.), bolt.get('L', 150), bolt.get('r', .42), 0); v, f = merge(P); em = emission('NF_bolt', (.70, .82, 1.), 0.); mesh_obj('bolt', v, f, em); nd = [n for n in em.node_tree.nodes if n.type == 'EMISSION'][0]; h0 = bolt.get('hit', hits[0][0] if hits else 0); anim_socket(em.node_tree, f'nodes["{nd.name}"].inputs[1].default_value', frames, [90.*flash_at(f, [(h0, 1.)]) for f in frames])
     if rain: rainfall(frames, rc, (13, 11, 6.5), rain, wind, .26, .0013); 
     return dict(fog=dict(density=.0072, height=26., base=0, color=(.075, .094, .100), sun_color=(.12, .145, .15), sun_dir=V(.6, .7, .25), strength=1., start=3.), M=dict(stone=sm, water=wm))
-def rogue(frames, x, y0, H, t0, t1, wm, L=34., seed=2, trav=0.):
+def rogue(frames, x, y0, H, t0, t1, wm, L=34., seed=2, trav=0., glow=.55):
     """the wall of water: rises, leans, breaks over the causeway"""
-    nx, ns = 260, 120; u = np.linspace(-1, 1, nx)[:, None]; s = np.linspace(0, 1, ns)[None]; rng = np.random.default_rng(seed)
+    nx, ns = 420, 220; u = np.linspace(-1, 1, nx)[:, None]; s = np.linspace(0, 1, ns)[None]; rng = np.random.default_rng(seed)
+    BR = np.array([(1.3, 0), (.75, .45), (.32, .86), (.05, 1.0), (-.22, .965), (-.42, .82), (-.485, .67), (-.40, .685), (-.23, .755), (-.09, .66), (-.05, .46), (-.13, .24), (-.40, .07), (-.9, 0), (-1.5, -.05)])
+    HU = np.array([(1.3, 0), (.75, .42), (.32, .82), (.05, 1.), (-.10, .97), (-.18, .92), (-.24, .87), (-.28, .82), (-.32, .76), (-.38, .66), (-.46, .5), (-.58, .32), (-.75, .15), (-1.1, .03), (-1.6, -.05)])
+    br, hu = catmull(BR, ns)[None], catmull(HU, ns)[None]; peel = .62+.38*smooth(u, -.9, .1)
+    streak = fbm(u*L*.55, s*2.2+3, 5, 5)-.5; lump = fbm(u*L*.16+2, s*3., 4, 8)-.5
     def shape(f):
-        a = float(smooth(f, t0, t1)); env = np.exp(-(u*1.35)**2*(1.6-.5*a))*(.72+.45*fbm(u*3.1+4, 0*u, 3, 3)); h = H*env*(.10+.90*a); cur = a**1.6*1.25
-        # profile: back slope -> crest -> overhanging lip (theta grows past 90 deg)
-        q = np.clip(s/.62, 0, 1); back_y = 9.*(1-q); back_z = h*(q**2*(3-2*q)); lip = np.clip((s-.62)/.38, 0, 1); th = lip*(1.1+1.75*cur); r = h*.36*(.55+.45*a); ly = -r*np.sin(th)*(.55+.9*cur); lz = h-r*(1-np.cos(th))*1.05; Y = np.where(s < .62, back_y, ly); Z = np.where(s < .62, back_z, lz)-1.2; X = np.broadcast_to(x+u*L/2, Y.shape); nz = (fbm(X*.55+f*.02, s*7+Y*.1-f*.045, 5, 5)-.5); nz2 = fbm(X*1.9, s*22-f*.09, 4, 8)-.5; Y = y0-a*3.2-trav*max(0., f-t0)/24.+Y+nz*1.0*(.3+s)+nz2*.30*s; Z = Z+nz*.85+nz2*.25; return np.stack([X, Y, Z], -1).reshape(-1, 3)
-    foam = (np.broadcast_to(smooth(s, .55, .95)*.62, (nx, ns))+.40*(fbm(np.broadcast_to(u*9, (nx, ns)), np.broadcast_to(s*9, (nx, ns)), 5, 6)-.45)).ravel(); o = mesh_obj('rogue', shape(frames[0]), grid_faces(nx, ns), wm, attrs=dict(foam=np.clip(foam, 0, 1))); from rig import attach_cache; attach_cache(o, np.array([shape(f) for f in frames]), frames[0])
-    N = 16000; ux = rng.normal(0, .36, N); st = rng.uniform(t0+(t1-t0)*.55, t1+18, N); v0 = np.stack([rng.normal(0, 1.2, N), -rng.uniform(1., 7.5, N), rng.uniform(-.5, 5.2, N)], 1); sz = .006+.034*rng.random(N)**3.
-    def spr(f): t = np.maximum(0, (f-st)/24.); a = smooth(st, t0, t1); env = np.exp(-(ux*1.35)**2*1.2); P0 = np.stack([x+ux*L/2, y0-a*3.2-trav*np.maximum(0., st-t0)/24.-H*env*.30, H*env*a-1.4], 1); P = P0+v0*t[:, None]+V(-1.2, 0, 0)*t[:, None]-V(0, 0, 4.9)*(t*t)[:, None]; return P, None, sz*((t > 0) & (P[:, 2] > .3))
+        a = float(smooth(f, t0, t1)); env = np.exp(-(u*1.30)**2*(1.5-.5*a))*(.80+.36*fbm(u*3.1+4, 0*u, 3, 3)); h = H*env*(.10+.90*a); c = (np.clip(a**1.5*1.08, 0, 1.05)*peel)[..., None]; q = hu*(1-c)+br*c
+        X = np.broadcast_to(x+u*L/2, q.shape[:2]); mv = fbm(X*.8, s*9-f*.05, 4, 9)-.5
+        Y = y0-a*3.2-trav*max(0., f-t0)/24.+q[..., 0]*h+(lump*1.1+streak*.55+mv*.25)*(.25+a); Z = q[..., 1]*h-1.2+(lump*.9+mv*.30)*(.3+.7*a); return np.stack([X, Y, Z], -1).reshape(-1, 3)
+    w_ = lambda c, d: np.exp(-((s-c)/d)**2); thin = np.broadcast_to(np.maximum(w_(.27, .10), np.maximum(.85*w_(.52, .10), .55*w_(.66, .09))), (nx, ns)).ravel()
+    def wmat(nt, b):
+        p = nt.geo('Position'); fn = nt.noise(p, 2.6, 9., .68); fa = nt.attr('foam'); w = nt.rng(nt.m('ADD', nt.m('MULTIPLY', fa, 1.5), nt.m('MULTIPLY', nt.m('SUBTRACT', fn, .5), 1.7)), .55, 1.0, 0., 1., True); th = nt.attr('thin'); str_ = nt.rng(nt.noise(nt.vm('MULTIPLY', p, (1.4, 1.4, .22)), 1.1, 6., .6), .35, .65, .55, 1.25)
+        c = nt.mix(th, (.004, .014, .017), (.03, .16, .15)); nt.set(b.inputs['Base Color'], nt.mix(w, c, (.78, .84, .86))); nt.set(b.inputs['Roughness'], nt.mix(w, (.10,)*3, (.75,)*3)); nt.set(b.inputs['Normal'], nt.bump(nt.m('ADD', nt.noise(p, 1.1, 7., .6), nt.m('MULTIPLY', fn, .25)), .8, .25)); nt.set(b.inputs['Emission Color'], nt.mix(w, (.022, .150, .145), (.30, .40, .42))); nt.set(b.inputs['Emission Strength'], nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('MAXIMUM', th, nt.m('MULTIPLY', w, .35)), str_), glow))
+    wm = material('roguew', wmat, IOR=1.333, Specular_IOR_Level=.5)
+    foam = (np.broadcast_to(.62*w_(.43, .055)+.55*w_(.93, .10)+.25*w_(.30, .06), (nx, ns))+.95*np.maximum(streak, 0)*smooth(s, .5, .62)+.45*(fbm(np.broadcast_to(u*14, (nx, ns)), np.broadcast_to(s*9, (nx, ns)), 5, 6)-.5)).ravel(); o = mesh_obj('rogue', shape(frames[0]), grid_faces(nx, ns), wm, attrs=dict(foam=np.clip(foam, 0, 1), thin=thin)); from rig import attach_cache; attach_cache(o, np.array([shape(f) for f in frames]), frames[0])
+    N = 42000; ux = rng.normal(0, .36, N); st = rng.uniform(t0+(t1-t0)*.55, t1+18, N); v0 = np.stack([rng.normal(0, 1.2, N), -rng.uniform(1., 7.5, N), rng.uniform(-.5, 5.2, N)], 1); sz = .004+.018*rng.random(N)**4.
+    def spr(f): t = np.maximum(0, (f-st)/24.); a = smooth(st, t0, t1); env = np.exp(-(ux*1.35)**2*1.2); P0 = np.stack([x+ux*L/2, y0-a*3.2-trav*np.maximum(0., st-t0)/24.-H*env*.42, H*env*a*.84-1.2], 1); P = P0+v0*t[:, None]+V(-1.2, 0, 0)*t[:, None]-V(0, 0, 4.9)*(t*t)[:, None]; return P, None, sz*((t > 0) & (P[:, 2] > .3))
     particles('crest', frames, spr, OCTA[0], OCTA[1], material('spume', None, Base_Color=(.75, .82, .84), Roughness=.35, Emission_Color=(.6, .75, .8, 1), Emission_Strength=.03))
+
+def mist(frames, P0, v0, bt, sz, life=1.1, amt=.30, col=(.62, .72, .75), g=2.2, emit=.05):
+    """soft spray clouds: fresnel-faded balls with broken-up alpha"""
+    from crab import sph
+    def b(nt, bs): lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = nt.m('POWER', nt.m('SUBTRACT', 1., lw.outputs['Facing']), 2.); nz = nt.rng(nt.noise(nt.geo('Position'), 2.4, 7., .66), .30, .72); nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', nt.m('MULTIPLY', f, nz), amt))
+    m = material('mist', b, Base_Color=col, Roughness=1., Specular_IOR_Level=0., Emission_Color=(*col, 1), Emission_Strength=emit); bv, bf = sph((0, 0, 0), (1, 1, .85), 12, 18)
+    def fn(f): k = np.maximum(0, (f-bt)/24.); a = np.clip(k/life, 0, 1); return P0+v0*k[:, None]-V(0, 0, g)*(k*k)[:, None], None, np.where((k > 0) & (a < 1), sz*(.4+2.2*a**.7)*np.minimum(1, (1-a)*4), 1e-4)
+    o = particles('mist', frames, fn, bv, bf, m); o.visible_shadow = False; return o

@@ -36,12 +36,14 @@ def build(frames, x0=-22, x1=70, sd=V(1., .22, .30), falling=700, wake=None, nea
     for i in range(4):
         m = 60; c = np.stack([rng.uniform(-.4, .4, m), rng.uniform(-.4, .4, m), rng.uniform(.005, .035, m)], 1); Rr = euler_mats(np.stack([rng.normal(0, .35, m), rng.normal(0, .35, m), rng.uniform(0, 6.28, m)], 1)); s = rng.uniform(.06, .11, m); q = (c[:, None]+np.einsum('nij,kj->nki', Rr, lv)*s[:, None, None]).reshape(-1, 3); lp.append(mesh_obj(f'lit{i}', q, np.array([[j+k*len(lv) for j in g] for k in range(m) for g in lf]), lm, attrs={'pid': np.repeat(rng.random(m), len(lv))}))
     N = 15000; X = rng.uniform(x0-2, x1, N); Dd = rng.choice([-1, 1], N)*(.35+9*rng.random(N)**1.5); keep = rng.random(N) < smooth(np.abs(Dd), .2, 1.1)*.9+.10; X, Dd = X[keep], Dd[keep]; Y = py(X)+Dd; n = len(X); instance_on('litter', np.stack([X, Y, gz(X, Y)], 1), np.stack([np.zeros(n), np.zeros(n), rng.uniform(0, 6.28, n)], 1), rng.uniform(.8, 1.3, n), lp, rng.integers(0, 4, n))
-    fm = grass_mat('fern', (.03, .04, .01), (.22, .20, .03), (.50, .30, .05)); fp = grass_proto('fernp', fm, 60, (.2, .55), .22, 5, .008, .9); N = 2600; X = rng.uniform(x0, x1, N); Dd = rng.choice([-1, 1], N)*rng.uniform(1.3, 11, N); Y = py(X)+Dd; instance_on('ferns', np.stack([X, Y, gz(X, Y)], 1), np.stack([0*X, 0*X, rng.uniform(0, 6.28, N)], 1), rng.uniform(.6, 1.4, N), [fp])
+    fm = grass_mat('fern', (.03, .04, .01), (.22, .20, .03), (.50, .30, .05)); fp = grass_proto('fernp', fm, 60, (.2, .55), .22, 5, .008, .9); N = 2600; X = rng.uniform(x0, x1, N); Dd = rng.choice([-1, 1], N)*rng.uniform(1.3, 11, N); Y = py(X)+Dd; Dd = np.where(np.abs(Dd) < 1.9, np.sign(Dd)*(1.9+.5*np.abs(Dd)), Dd); Y = py(X)+Dd; instance_on('ferns', np.stack([X, Y, gz(X, Y)], 1), np.stack([0*X, 0*X, rng.uniform(0, 6.28, N)], 1), rng.uniform(.6, 1.4, N), [fp])
     if falling: leaves(frames, lm, falling, (x0, x1), wake)
-    # sun shafts
+    # sun shafts 
     m = beam_mat('shaft', (1., .70, .34), .26, .55); sdn = nrm(sd); vs, fs, uv = [], [], []
     for i in range(26):
-        c = V(rng.uniform(x0+6, x1), rng.uniform(-9, 9), 0); L = 13.; w = rng.uniform(.25, .9); a = c-sdn*1.5; b = c+sdn*L; s = nrm(np.cross(sdn, V(-1, .1, .2)))*w; k = len(vs); vs += [a-s*1.25, a+s*1.25, b+s, b-s]; uv += [[0, .75], [1, .75], [1, 0], [0, 0]]; fs.append((k, k+1, k+2, k+3))
+        c = V(rng.uniform(x0+6, x1), rng.uniform(-9, 9), 0); L = 13.; w = rng.uniform(.25, .9)
+        if abs(c[1]-py(c[0])) < 2.6: c[1] = py(c[0])+(3.2+rng.uniform(0, 4))*(1 if c[1] > py(c[0]) else -1)
+        a = c-sdn*1.5; b = c+sdn*L; s = nrm(np.cross(sdn, V(-1, .1, .2)))*w; k = len(vs); vs += [a-s*1.25, a+s*1.25, b+s, b-s]; uv += [[0, .75], [1, .75], [1, 0], [0, 0]]; fs.append((k, k+1, k+2, k+3))
     o = mesh_obj('shafts', np.array(vs), fs, m, False, uv=np.array(uv)); o.visible_shadow = o.visible_diffuse = o.visible_glossy = False
     sky((.42, .52, .62), (1., .78, .50), sd, (1., .62, .28), 1.4, 5., strength=.9); sun(sd, 7.5, (1., .68, .36), 1.0); return dict(leaf=lm, sun=sd, fog=dict(density=.017, height=9., base=0, color=(.42, .34, .24), sun_color=(1.6, .92, .42), sun_dir=sd, sun_pow=4., strength=.75, start=2.5))
 def leaves(frames, lm, n, xr, wake=None, seed=6):

@@ -11,23 +11,23 @@ def S25(c):
     R = Ride(cruise(4.2, 0, 14.), storm.path, gear=2.2, wob_amp=.14); st = lambda f: R.state(f)[0]['root']; T = lambda f: st(f)[:3, 3]
     W = storm.build(c.fr, hits=((9, 1.), (40, .6)), bolt=dict(at=(330, 420, 210), L=230, r=1.1, hit=9), wave=3.4, rain=16000, rc=lambda f: T(f)+V(-2, -8, 1.5)); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.7, 14.); face(p, f, (), **EMO['strain']); return dict(pose=p, wind=V(-9., -4., .5), crab=dict(out=.4), **q)
-    c.actor(fn, detail=.6); headlamp(c, st, c.fr, 70, 40, k=.45, length=8.); Cam(30).bake(c.fr, lambda f: V(lerp(T(f)[0], T(30)[0], .4)-7.5, -17.5+f*.02, 5.4+.35*math.sin(f*.05)), lambda f: V(lerp(T(f)[0], T(30)[0], .4)+3.4, 0, 4.3), roll=lambda f: 1.6*math.sin(f*.06), shake=1.1, sfreq=.08)
+    c.actor(fn, detail=.6); headlamp(c, st, c.fr, 90, 40, k=.20, length=8.); Cam(30).bake(c.fr, lambda f: V(lerp(T(f)[0], T(30)[0], .4)-7.5, -17.5+f*.02, 5.4+.35*math.sin(f*.05)), lambda f: V(lerp(T(f)[0], T(30)[0], .4)+3.4, 0, 4.3), roll=lambda f: 1.6*math.sin(f*.06), shake=1.1, sfreq=.08)
 @shot('storm')
 def S26(c):
     R = Ride(cruise(2.2, 0, 20.), storm.path, gear=1.8, wob_amp=.22, wob_f=.10); st = lambda f: R.state(f)[0]['root']
     W = storm.build(c.fr, hits=((17, .9),), wave=3.2, rain=9000, rc=lambda f: rel(st(f), V(.8, 0, 1.2)), wind=(-9, 3.5, -7.)); c.fog = W['fog']
     def fn(f):
         q, cr, M = R.state(f); p = R.body(f, cr, 2.1, 22., 1.7); face(p, f, (12, 31), **EMO['strain']); p['tiltL'] = p['tiltR'] = -20; p['btiltL'] = p['btiltR'] = -22; p['ruffle'] = .3+.15*math.sin(f*1.7); p['hroll'] = 7*math.sin(f*.3); p['hpitch'] = -15+4*math.sin(cr*2); p['jaw'] = 4+3*math.sin(f*.7); return dict(pose=p, wind=V(-14., 5., .8), crab=dict(out=.35, blink=.7, ph=f*1.1), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 60, 44, k=.40, length=5.); Cam(44, 3.).bake(c.fr, lambda f: rel(st(f), V(2.55, .95, .50)), lambda f: rel(st(f), V(.12, 0, .98)), roll=lambda f: 3*math.sin(f*.12), shake=2., sfreq=.13, focus=lambda f: rel(st(f), V(.22, 0, 1.15))); keyarea(V(0, 0, 0), 0, (1, 1, 1), V(1, 0, 0), .1)
-    P0 = st(22)[:3, 3]; keyarea(P0+V(1.6, 3.2, 2.6), 70, (.60, .78, 1.), P0+V(.2, 0, 1.1), 1.2); keyarea(P0+V(-2.2, -2.2, 2.2), 60, (.55, .70, .90), P0+V(0, 0, 1.1), 1.)
+    c.actor(fn); headlamp(c, st, c.fr, 70, 44, k=.16, length=4.5); Cam(37, 3.).bake(c.fr, lambda f: rel(st(f), V(2.55, 1.15, .52)), lambda f: rel(st(f), V(.14, 0, 1.03)), roll=lambda f: 3*math.sin(f*.12), shake=1.3, sfreq=.13, focus=lambda f: rel(st(f), V(.22, 0, 1.15))); keyarea(V(0, 0, 0), 0, (1, 1, 1), V(1, 0, 0), .1)
+    P0 = st(22)[:3, 3]; keyarea(P0+V(1.6, 3.2, 2.6), 62, (.60, .78, 1.), P0+V(.2, 0, 1.1), 1.2); keyarea(P0+V(-2.4, -2.0, 2.4), 170, (.55, .70, .90), P0+V(0, 0, 1.1), 1.)
 @shot('storm')
 def S27(c):
     """Something very large blots out the sky."""
     R = Ride(cruise(3.4, 0, 20.), storm.path, gear=2., wob_amp=.12); st = lambda f: R.state(f)[0]['root']; X = R.s(30)
-    W = storm.build(c.fr, hits=((26, .85),), wave=3.0, rain=8000, rc=lambda f: V(X+2.5, -.5, storm.DECK+1.6)); c.fog = W['fog']; storm.rogue(c.fr, X-3., 17., 9.5, -50, 48, W['M']['water'], L=46., trav=1.2)
+    W = storm.build(c.fr, hits=((26, .85),), wave=3.0, rain=8000, rc=lambda f: V(X+2.5, -.5, storm.DECK+1.6)); c.fog = W['fog']; storm.rogue(c.fr, X-4.5, 13.5, 11.5, -46, 50, W['M']['water'], L=48., trav=1.0, glow=.75)
     def fn(f):
         q, cr, M = R.state(f); lk = float(smooth(f, 9, 20)); p = R.body(f, cr, lerp(1.6, .8, lk), lerp(14, 2, lk)); face(p, f, (7,), **emo(f, [(1, 'strain'), (14, 'shock')], 7)); p['hyaw'] = 62*lk; p['hpitch'] = lerp(-10, 14, lk); return dict(pose=p, wind=V(-6., -6., .5), crab=dict(out=lerp(.4, 1., lk), look=1.3*lk), **q)
-    c.actor(fn); headlamp(c, st, c.fr, 50, 40, k=.35, length=6.); Cam(22, 5.6).bake(c.fr, lambda f: V(X+3.3+f*.012, -1.55, storm.DECK+.42), lambda f: V(X-1.2, 1.6, storm.DECK+lerp(1.55, 2.5, float(smooth(f, 6, 40)))), roll=-3, shake=1.4, sfreq=.1, focus=lambda f: st(f)[:3, 3]+V(.1, 0, 1.1)); P0 = V(X, 0, storm.DECK); keyarea(P0+V(2.6, -3., 2.4), 80, (.62, .80, 1.), P0+V(0, 0, 1.1), 1.2)
+    c.actor(fn); headlamp(c, st, c.fr, 60, 40, k=.07, length=4.); Cam(21, 5.6).bake(c.fr, lambda f: V(X+2.75+f*.010, -1.75, storm.DECK+.40), lambda f: V(X-1.5, 1.7, storm.DECK+lerp(1.45, 2.35, float(smooth(f, 6, 40)))), roll=-3, shake=1.4, sfreq=.1, focus=lambda f: st(f)[:3, 3]+V(.1, 0, 1.1)); P0 = V(X, 0, storm.DECK); keyarea(P0+V(2.6, -3., 2.4), 80, (.62, .80, 1.), P0+V(0, 0, 1.1), 1.2)
 @shot('storm')
 def S28(c):
     """The storm takes the feather."""
@@ -40,22 +40,23 @@ def S28(c):
     c.actor(fn, flag=False)
     def fe(f):
         if f <= rip: P, Rr = flag_at(fn(f), f*1.6); return P, Rr
-        P, Rr = flag_at(fn(rip), rip*1.6); t = (f-rip)/24.; return P+V(-1.1*t-1.9*t*t, .9*t+1.5*t*t+.10*math.sin(t*15), 1.5*t+.55*t*t+.08*math.sin(t*19)), Rx(t*9)@Rz(t*7)@Rr
-    loose_feather(c.fr, fe, .165); P0 = st(22)[:3, 3]; Cam(29, 3.2).bake(c.fr, lambda f: rel(st(f), V(1.80, -.72, 1.02)), lambda f: rel(st(f), lerp(V(.36, .02, 1.02), V(.14, .22, 1.30), float(smooth(f, rip, rip+12)))), roll=lambda f: 2.5*math.sin(f*.13), shake=1.6, sfreq=.12, focus=lambda f: lerp(rel(st(f), V(.50, -.05, .95)), rel(st(f), V(.18, 0, 1.38)), float(smooth(f, rip+1, rip+7))))
-    keyarea(P0+V(2.0, -2.8, 2.6), 60, (.62, .80, 1.), P0+V(.2, 0, 1.2), 1.2); keyarea(P0+V(-2., 2.4, 2.4), 60, (.55, .72, .95), P0+V(0, 0, 1.2), 1.)
+        P, Rr = flag_at(fn(rip), rip*1.6); t = (f-rip)/24.; Q = catmull(np.array([np.linalg.inv(st(rip))[:3, :3]@(P-st(rip)[:3, 3]), V(.62, .30, 1.16), V(.52, .80, 1.50), V(.36, 1.02, 1.66), V(-.10, 1.75, 1.98), V(-1.3, 3.6, 2.7), V(-3.2, 6.4, 3.9)]), 241); u = float(np.interp(f, [rip, rip+4, rip+9, rip+14, rip+20, rip+28, rip+38], np.linspace(0, len(Q)-1, 7))); i = min(int(u), len(Q)-2); return rel(st(f), lerp(Q[i], Q[i+1], u-i))+V(0, .05*math.sin(t*11), .04*math.sin(t*13))*min(1, t*3), Rx(t*6)@Rz(t*4.5)@Rr
+    loose_feather(c.fr, fe, .19); P0 = st(22)[:3, 3]; Cam(29, 3.2).bake(c.fr, lambda f: rel(st(f), V(1.80, -.72, 1.02)), lambda f: rel(st(f), lerp(V(.36, .02, 1.02), V(.20, .36, 1.34), float(smooth(f, rip, rip+12)))), roll=lambda f: 2.5*math.sin(f*.13), shake=1.6, sfreq=.12, focus=lambda f: lerp(rel(st(f), V(.50, -.05, .95)), rel(st(f), V(.18, 0, 1.38)), float(smooth(f, rip+1, rip+7))))
+    keyarea(P0+V(2.0, -2.8, 2.6), 60, (.62, .80, 1.), P0+V(.2, 0, 1.2), 1.2); keyarea(P0+V(-2.2, 1.6, 2.6), 170, (.55, .72, .95), P0+V(0, 0, 1.2), 1.)
 @shot('storm')
 def S29(c):
     """The wave arrives."""
     R = Ride(lambda f: 26.+2.6*f/24., storm.path, gear=2., wob_amp=.12); st = lambda f: R.state(f)[0]['root']; X = R.s(14); hit = 13
-    W = storm.build(c.fr, hits=((3, .7),), wave=3.0, rain=7000, rc=lambda f: V(X, -.8, storm.DECK+1.4)); c.fog = W['fog']; storm.rogue(c.fr, X+.5, 9.0, 7.6, -40, 16, W['M']['water'], L=40., trav=0., seed=5)
+    W = storm.build(c.fr, hits=((3, .7),), wave=3.0, rain=7000, rc=lambda f: V(X, -.8, storm.DECK+1.4)); c.fog = W['fog']; storm.rogue(c.fr, X-.6, 9.6, 11.0, -34, 17, W['M']['water'], L=40., trav=3.2, seed=5, glow=.7)
     def fn(f):
         q, cr, M = R.state(f); p = R.body(f, cr, .6, 18.); k = float(smooth(f, hit-2, hit+6)); face(p, f, (), **EMO['shock']); d = float(smooth(f, 4, hit)); p['lidL'] = p['lidR'] = lerp(.1, 1.1, d); p['lowL'] = p['lowR'] = lerp(0, .7, d); p['hyaw'] = 40*(1-d); p['hpitch'] = -16*d; p['head'] = p['head']+V(-.04, -.03, -.16*d)
         q = dict(q); M2 = q['root'].copy(); M2[:3, :3] = M2[:3, :3]@Rx(D(34*k)); M2[:3, 3] += V(0, -1.3*k, .12*k); q['root'] = M2; return dict(pose=p, wind=V(-4., -11., .5), crab=dict(out=0.), **q)
-    c.actor(fn, flag=False); headlamp(c, st, c.fr, 40, 40, k=.3, length=5.)
-    rng = np.random.default_rng(12); N = 26000; bt = rng.uniform(hit-7, 31, N); x0 = X+rng.normal(0, 3.2, N); v0 = np.stack([rng.normal(0, 1.3, N), -rng.uniform(5., 13., N), rng.uniform(-1., 5., N)], 1); z0 = storm.DECK+rng.uniform(.2, 4.2, N); y0 = rng.uniform(.8, 3.8, N); sz = .006+.055*rng.random(N)**4
+    c.actor(fn, flag=False); headlamp(c, st, c.fr, 40, 40, k=.10, length=4.)
+    rng = np.random.default_rng(12); N = 90000; bt = hit-6+26*rng.random(N)**.8; x0 = X+rng.normal(0, 3.2, N); v0 = np.stack([rng.normal(0, 1.3, N), -rng.uniform(5., 13., N), rng.uniform(-1., 5., N)], 1); z0 = storm.DECK+rng.uniform(.2, 4.2, N); y0 = rng.uniform(.8, 3.8, N); sz = .0035+.020*rng.random(N)**5
     def foam(f): t = np.maximum(0, (f-bt)/24.); P = np.stack([x0, y0, z0], 1)+v0*t[:, None]-V(0, 0, 4.9)*(t*t)[:, None]; return P, None, sz*((t > 0) & (P[:, 2] > storm.DECK-1.))
     particles('wall', c.fr, foam, OCTA[0], OCTA[1], material('wallm', None, Base_Color=(.80, .87, .90), Roughness=.4, Emission_Color=(.7, .85, .9, 1), Emission_Strength=.10))
-    P0 = V(X, 0, storm.DECK); Cam(30, 5.).bake(c.fr, lambda f: V(X+.6, -5.6+.02*f, storm.DECK+.55), lambda f: V(X+.3, 0, storm.DECK+1.45), roll=2, shake=lambda f: 1.4, sfreq=.12, focus=lambda f: V(X, -.2, storm.DECK+1.)); keyarea(P0+V(-1.5, -4., 3.), 110, (.66, .82, 1.), P0+V(0, 0, 1.), 1.5)
+    n = 520; mb = hit-4+24*rng.random(n)**.8; storm.mist(c.fr, np.stack([X+rng.normal(0, 3.4, n), rng.uniform(.6, 3.6, n), storm.DECK+rng.uniform(0., 4., n)], 1), np.stack([rng.normal(0, 1., n), -rng.uniform(4.5, 11., n), rng.uniform(-.5, 3.5, n)], 1), mb, rng.uniform(.25, .75, n), amt=.42, emit=.08)
+    P0 = V(X, 0, storm.DECK); Cam(27, 5.).bake(c.fr, lambda f: V(X+.6, -5.6+.02*f, storm.DECK+.55), lambda f: V(X+.3, 0, storm.DECK+1.75), roll=2, shake=lambda f: 1.4, sfreq=.12, focus=lambda f: V(X, -.2, storm.DECK+1.)); keyarea(P0+V(-1.5, -4., 3.), 110, (.66, .82, 1.), P0+V(0, 0, 1.), 1.5)
 
 # ------------------------------------------------------------------ the morning after
 def bike_down(x=0., y=-1.7, yaw=2.75, lay=72., z=.045):

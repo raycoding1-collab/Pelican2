@@ -35,7 +35,7 @@ LOOK = {  # one line per world: this is the colour script
     'city':    dict(exp=.35, sat=1.24, shadows=(-.008, .000, .018), highs=(.006, .000, .006), bloom=.14, hal=.045, streak=.035, grain=.026),
     'snow':    dict(exp=.20, sat=1.10, shadows=(-.010, .000, .022), highs=(.012, .002, -.006), bloom=.10),
     'salt':    dict(exp=.45, sat=1.22, shadows=(-.004, -.004, .018), highs=(.006, .000, .004), bloom=.10, vig=.28),
-    'storm':   dict(exp=.35, sat=.98, shadows=(-.010, .006, .010), highs=(-.004, .002, .004), bloom=.09, grain=.030, power=1.20),
+    'storm':   dict(exp=.30, sat=1.14, shadows=(-.012, .004, .012), highs=(.004, .002, -.002), bloom=.10, grain=.028, power=1.42),
     'after':   dict(exp=.10, sat=.92, shadows=(-.004, .002, .010), highs=(.004, .002, .000), bloom=.06),
     'finale':  dict(exp=.08, sat=1.26, shadows=(-.010, -.002, .022), highs=(.024, .006, -.020), bloom=.10),
     'hill':    dict(exp=.08, sat=1.20, shadows=(-.008, .002, .014), highs=(.014, .006, -.010), bloom=.06)}

@@ -14,14 +14,14 @@ def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., 
     g = nt.m('ADD', nt.m('MULTIPLY', g1, nt.m('ADD', .35, band)), g2); col = nt.mix(1., col, nt.vm('SCALE', sun_col, scale=g), 'ADD')
     if stars:
         st = stars; acc = None
-        for sc, th, br in ((90., .055, 1.2), (210., .075, .45), (430., .095, .20)):
+        for sc, th, br in ((70., .085, 4.2), (170., .13, 1.5), (380., .19, .60)):
             v = nt.t.nodes.new('ShaderNodeTexVoronoi'); nt.set(v.inputs['Vector'], d); v.inputs['Scale'].default_value = sc; r = nt.sep(v.outputs['Color'])[0]
-            s_ = nt.m('MULTIPLY', nt.rng(v.outputs['Distance'], 0., th*(.35 if sc < 100 else .6), 1., 0., True), nt.m('MULTIPLY', nt.m('POWER', r, 5.), br*9)); tw = nt.ramp(nt.sep(v.outputs['Color'])[1], [(0, (.65, .78, 1)), (.6, (1, 1, 1)), (1, (1, .78, .55))])
+            s_ = nt.m('MULTIPLY', nt.rng(v.outputs['Distance'], 0., th*(.35 if sc < 100 else .6), 1., 0., True), nt.m('MULTIPLY', nt.m('POWER', r, 6.), br*9)); tw = nt.ramp(nt.sep(v.outputs['Color'])[1], [(0, (.65, .78, 1)), (.6, (1, 1, 1)), (1, (1, .78, .55))])
             q = nt.vm('SCALE', tw, scale=s_); acc = q if acc is None else nt.vm('ADD', acc, q)
         # milky way: a noisy great-circle band
         n = nrm(st.get('mw_n', (.55, .35, .75))); b = nt.vm('DOT_PRODUCT', d, tuple(n)); wob = nt.noise(d, 2.2, 5., .55); b2 = nt.m('ADD', b, nt.m('MULTIPLY', nt.m('SUBTRACT', wob, .5), .28)); core_ = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('MULTIPLY', b2, b2), -26.))
         dust = nt.rng(nt.noise(d, 5.5, 9., .62, .4), .36, .62); fine = nt.noise(d, 60., 6., .7); lane = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('POWER', nt.m('ADD', b2, .015), 2.), -420.)); mw = nt.m('MULTIPLY', core_, nt.m('MULTIPLY', nt.m('ADD', .20, dust), nt.m('ADD', .55, fine)))
-        mw = nt.m('MULTIPLY', mw, nt.m('SUBTRACT', 1., nt.m('MULTIPLY', lane, .75))); mc = nt.mix(dust, (.30, .34, .78), (1., .72, .58)); acc = nt.vm('ADD', acc, nt.vm('SCALE', mc, scale=nt.m('MULTIPLY', mw, st.get('mw', .5))))
+        mw = nt.m('MULTIPLY', mw, nt.m('SUBTRACT', 1., nt.m('MULTIPLY', lane, .75))); mw = nt.m('POWER', mw, 1.35); mc = nt.mix(dust, (.30, .42, .95), (.95, .84, .80)); acc = nt.vm('ADD', acc, nt.vm('SCALE', mc, scale=nt.m('MULTIPLY', mw, st.get('mw', .5))))
         fade = nt.rng(z, .0, .22); acc = nt.vm('SCALE', acc, scale=nt.m('MULTIPLY', fade, st.get('gain', 1.))); col = nt.vm('ADD', col, acc)
     for c in (clouds or []):
         zz = nt.m('MAXIMUM', nt.m('ADD', z, c.get('height', .06)), .012); px, py = nt.m('DIVIDE', x, zz), nt.m('DIVIDE', y, zz); se = c.get('seed', 0)*17.3; st = c.get('stretch', 1.); dr = c.get('drift', (0, 0, 0))
@@ -72,6 +72,12 @@ class Cam:
         q = c.animation_data.action.fcurves.new(path); q.keyframe_points.add(len(fr)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(fr, float), np.asarray(v, float)], 1).ravel())
         for k in q.keyframe_points: k.interpolation = 'LINEAR'
         q.update(); c.animation_data.action_slot = c.animation_data.action.slots[0]
+def follow(st, frames, off, e, col, tgt, size=.8):
+    """area light rigged to the rider: off/tgt are in his space, st(f) -> 4x4"""
+    import rig; o = lamp((0, 0, 0), e, col, kind='AREA', size=size, tgt=(1, 0, 0)); Ms = []
+    for f in frames:
+        M = st(f); a, b = rig.xf(M, np.array([off, tgt], float)); q = mathutils.Vector((b-a).tolist()).to_track_quat('-Z', 'Y').to_matrix(); K = np.eye(4); K[:3, :3] = np.array(q); K[:3, 3] = a; Ms.append(K)
+    rig.key_matrix(o, frames, Ms); return o
 def anim_light(o, frames, vals):
     l = o.data; l.animation_data_create().action = bpy.data.actions.new('le'); q = l.animation_data.action.fcurves.new('energy'); q.keyframe_points.add(len(frames)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(frames, float), np.asarray(vals, float)], 1).ravel()); q.update(); l.animation_data.action_slot = l.animation_data.action.slots[0]
 def anim_socket(tree, sock_path, frames, vals):
@@ -142,7 +148,7 @@ def cone_beam(name, length, r0, r1, mat, parent=None, planes=1):
     """soft headlight / lighthouse beam: open cone, fresnel-softened by UV profile"""
     n = 48; a = np.linspace(0, 2*np.pi, n+1); t = np.linspace(0, 1, 12)[:, None]; r = r0+(r1-r0)*t; v = np.stack([np.broadcast_to(length*t, (12, n+1)), r*np.cos(a), r*np.sin(a)], -1).reshape(-1, 3); uv = np.stack([np.full((12, n+1), .5), np.broadcast_to(t, (12, n+1))], -1).reshape(-1, 2); o = mesh_obj(name, v, grid_faces(12, n+1), mat, uv=uv); o.visible_shadow = False; o.visible_diffuse = False; o.visible_glossy = False; o.parent = parent; return o
 def cone_mat(name, col, strength, falloff=1.6):
-    m = bpy.data.materials.new('NF_'+name); m.use_nodes = True; nt = NT(m.node_tree); m.node_tree.nodes.remove(m.node_tree.nodes['Principled BSDF']); y = nt.sep(nt.t.nodes.new('ShaderNodeUVMap').outputs[0])[1]; g = nt.t.nodes.new('ShaderNodeNewGeometry'); f = nt.m('ABSOLUTE', nt.vm('DOT_PRODUCT', g.outputs['Normal'], g.outputs['Incoming'])); e = nt.n('ShaderNodeEmission', None, Color=col, Strength=nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('POWER', f, 1.7), nt.m('POWER', nt.m('SUBTRACT', 1., y), falloff)), strength)); t = nt.n('ShaderNodeBsdfTransparent'); ad = nt.n('ShaderNodeAddShader', None, i0=e.outputs[0], i1=t.outputs[0]); m.node_tree.links.new(ad.outputs[0], m.node_tree.nodes['Material Output'].inputs['Surface']); return m
+    m = bpy.data.materials.new('NF_'+name); m.use_nodes = True; nt = NT(m.node_tree); m.node_tree.nodes.remove(m.node_tree.nodes['Principled BSDF']); y = nt.sep(nt.t.nodes.new('ShaderNodeUVMap').outputs[0])[1]; g = nt.t.nodes.new('ShaderNodeNewGeometry'); f = nt.m('ABSOLUTE', nt.vm('DOT_PRODUCT', g.outputs['Normal'], g.outputs['Incoming'])); e = nt.n('ShaderNodeEmission', None, Color=col, Strength=nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('POWER', f, 2.6), nt.m('POWER', nt.m('SUBTRACT', 1., y), falloff+.6)), strength)); t = nt.n('ShaderNodeBsdfTransparent'); ad = nt.n('ShaderNodeAddShader', None, i0=e.outputs[0], i1=t.outputs[0]); m.node_tree.links.new(ad.outputs[0], m.node_tree.nodes['Material Output'].inputs['Surface']); return m
 def flock(frames, path, n=11, scale=1., gap=1.6, flapT=26, mat=None, seed=4, heading=0., sp=1.1, lead=None, detail=.35, dirv=(1, 0, 0)):
     """V of flying pelicans; the real bird mesh (no hair) in a flap cycle"""
     from pelican import Pelican; P = Pelican(detail, 3); rng = np.random.default_rng(seed); import bird_mats; M = bird_mats.build_mats() if mat is None else None; parts = ('skin', 'coat', 'skull', 'bill', 'rim', 'pouch', 'flight', 'covert', 'arm', 'armcoat', 'tail', 'leg', 'foot'); K = 24; cyc = {k: [] for k in parts}
