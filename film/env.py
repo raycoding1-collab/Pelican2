@@ -1,0 +1,170 @@
+"""World building blocks: skies, sea, terrain, particles, lights, camera."""
+import mathutils
+from core import *
+from core import _hash2
+
+# ---------------------------------------------------------------- sky (all shader: infinite resolution at 4K)
+def sky(zen, hor, sun_dir, sun_col=(1, .6, .3), glow=1.0, glow_pow=8., disc=0., disc_size=.9999, clouds=None, stars=None, strength=1., low=None, curve=.45, sat_mist=None):
+    """clouds: list of dict(scale, cover, soft, col, shade, height, detail, stretch, drift, seed, edge)"""
+    w = bpy.data.worlds.new('sky'); scene().world = w; w.use_nodes = True; nt = NT(w.node_tree); bg = w.node_tree.nodes['Background']
+    d = nt.tc('Generated'); d = nt.vm('NORMALIZE', d); x, y, z = nt.sep(d); sd = nrm(sun_dir); ca = nt.m('MAXIMUM', nt.vm('DOT_PRODUCT', d, tuple(sd)), 0.)
+    h = nt.m('POWER', nt.m('MAXIMUM', z, 0.), curve); col = nt.mix(h, hor, zen)
+    if low is not None: col = nt.mix(nt.rng(z, -.02, .0, 1., 0.), col, low)
+    g1 = nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow), glow); band = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('ABSOLUTE', z), -5.)); g2 = nt.m('MULTIPLY', nt.m('POWER', ca, glow_pow*9), glow*1.3)
+    g = nt.m('ADD', nt.m('MULTIPLY', g1, nt.m('ADD', .35, band)), g2); col = nt.mix(1., col, nt.vm('SCALE', sun_col, scale=g), 'ADD')
+    if stars:
+        st = stars; acc = None
+        for sc, th, br in ((90., .055, 1.2), (210., .075, .45), (430., .095, .20)):
+            v = nt.t.nodes.new('ShaderNodeTexVoronoi'); nt.set(v.inputs['Vector'], d); v.inputs['Scale'].default_value = sc; r = nt.sep(v.outputs['Color'])[0]
+            s_ = nt.m('MULTIPLY', nt.rng(v.outputs['Distance'], 0., th*(.35 if sc < 100 else .6), 1., 0., True), nt.m('MULTIPLY', nt.m('POWER', r, 5.), br*9)); tw = nt.ramp(nt.sep(v.outputs['Color'])[1], [(0, (.65, .78, 1)), (.6, (1, 1, 1)), (1, (1, .78, .55))])
+            q = nt.vm('SCALE', tw, scale=s_); acc = q if acc is None else nt.vm('ADD', acc, q)
+        # milky way: a noisy great-circle band
+        n = nrm(st.get('mw_n', (.55, .35, .75))); b = nt.vm('DOT_PRODUCT', d, tuple(n)); wob = nt.noise(d, 2.2, 5., .55); b2 = nt.m('ADD', b, nt.m('MULTIPLY', nt.m('SUBTRACT', wob, .5), .28)); core_ = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('MULTIPLY', b2, b2), -26.))
+        dust = nt.rng(nt.noise(d, 5.5, 9., .62, .4), .36, .62); fine = nt.noise(d, 60., 6., .7); lane = nt.m('EXPONENT', nt.m('MULTIPLY', nt.m('POWER', nt.m('ADD', b2, .015), 2.), -420.)); mw = nt.m('MULTIPLY', core_, nt.m('MULTIPLY', nt.m('ADD', .20, dust), nt.m('ADD', .55, fine)))
+        mw = nt.m('MULTIPLY', mw, nt.m('SUBTRACT', 1., nt.m('MULTIPLY', lane, .75))); mc = nt.mix(dust, (.30, .34, .78), (1., .72, .58)); acc = nt.vm('ADD', acc, nt.vm('SCALE', mc, scale=nt.m('MULTIPLY', mw, st.get('mw', .5))))
+        fade = nt.rng(z, .0, .22); acc = nt.vm('SCALE', acc, scale=nt.m('MULTIPLY', fade, st.get('gain', 1.))); col = nt.vm('ADD', col, acc)
+    for c in (clouds or []):
+        zz = nt.m('MAXIMUM', nt.m('ADD', z, c.get('height', .06)), .012); px, py = nt.m('DIVIDE', x, zz), nt.m('DIVIDE', y, zz); se = c.get('seed', 0)*17.3; st = c.get('stretch', 1.); dr = c.get('drift', (0, 0, 0))
+        if len(dr) == 3 and hasattr(dr[2], 'default_value'): pass
+        P = nt.comb(nt.m('ADD', px, se), nt.m('MULTIPLY', nt.m('ADD', py, se), st), se); sc = c['scale']
+        wv = nt.vm('SCALE', nt.noise(P, sc*1.7, 3., out=1), scale=c.get('warp', .35)/sc); P = nt.vm('ADD', P, wv)
+        f = nt.noise(P, sc, c.get('detail', 9.), c.get('rough', .56)); off = tuple(np.array([sd[0], sd[1], 0])*c.get('soff', .22)/sc/max(.35, np.linalg.norm(sd[:2]))); f2 = nt.noise(nt.vm('ADD', P, off), sc, 5., c.get('rough', .56))
+        cv = c['cover']; dn = nt.rng(f, 1-cv, 1-cv+c['soft'], 0., 1., True); sh = nt.rng(nt.m('SUBTRACT', f2, f), -.10, .10); body = nt.rng(f, 1-cv, 1-cv+c['soft']*2.2)
+        ed = nt.m('MULTIPLY', nt.m('POWER', ca, c.get('edge_pow', 5.)), nt.m('SUBTRACT', 1., nt.m('MULTIPLY', body, .85)))
+        cc = nt.mix(nt.m('MULTIPLY', nt.m('ADD', nt.m('MULTIPLY', sh, .65), nt.m('MULTIPLY', body, .45)), 1.), c['col'], c['shade']); cc = nt.mix(1., cc, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', ed, c.get('edge', 1.5))), 'ADD')
+        a = nt.m('MULTIPLY', dn, nt.m('MULTIPLY', nt.rng(z, c.get('z0', .005), c.get('z1', .10), 0., 1., True), c.get('alpha', 1.))); col = nt.mix(a, col, cc)
+    if disc: col = nt.vm('ADD', col, nt.vm('SCALE', sun_col, scale=nt.m('MULTIPLY', nt.rng(nt.vm('DOT_PRODUCT', d, tuple(sd)), disc_size, disc_size+(1-disc_size)*.35, 0., 1., True), disc)))
+    nt.set(bg.inputs[0], col); bg.inputs[1].default_value = strength; w.cycles.sampling_method = 'MANUAL'; w.cycles.sample_map_resolution = 512; return w
+def sun(direction, energy, color, angle=.7):
+    l = bpy.data.lights.new('sun', 'SUN'); l.energy = energy; l.color = color; l.angle = D(angle); o = link(bpy.data.objects.new('sun', l)); o.rotation_euler = mathutils.Vector(nrm(direction).tolist()).to_track_quat('Z', 'Y').to_euler(); return o
+def lamp(p, e, col, r=.05, kind='POINT', tgt=None, size=1., spot=45., blend=.5):
+    l = bpy.data.lights.new('lamp', kind); l.energy = e; l.color = col
+    if kind == 'AREA': l.size = size
+    else: l.shadow_soft_size = r
+    if kind == 'SPOT': l.spot_size = D(spot); l.spot_blend = blend
+    o = link(bpy.data.objects.new('lamp', l)); o.location = p
+    if tgt is not None: o.rotation_euler = (mathutils.Vector(tuple(tgt))-mathutils.Vector(tuple(p))).to_track_quat('-Z', 'Y').to_euler()
+    return o
+
+# ---------------------------------------------------------------- camera
+class Cam:
+    def __init__(s, lens=40, fstop=None):
+        c = bpy.data.cameras.new('cam'); s.o = link(bpy.data.objects.new('cam', c)); s.c = c; scene().camera = s.o; c.lens = lens; c.sensor_width = 36; c.clip_start = .02; c.clip_end = 60000; s.f = fstop
+        if fstop: c.dof.use_dof = True; c.dof.aperture_fstop = fstop; c.dof.aperture_blades = 9; c.dof.aperture_ratio = 1.35
+    def bake(s, frames, pos, tgt, roll=0., shake=0., focus=None, lens=None, seed=1, sfreq=.055):
+        """pos,tgt: f->vec. Hand-held feel is layered low-frequency noise."""
+        fr = list(frames); Ms = []; L = []; Fo = []
+        for f in fr:
+            p = np.asarray(pos(f), float); t = np.asarray(tgt(f), float); d = np.linalg.norm(t-p); k = shake(f) if callable(shake) else shake
+            n = np.array([fbm1(f*sfreq, seed+i*11, 4) for i in range(6)]); p = p+n[:3]*k*.5*min(d*.04, .3); t = t+n[3:]*k*d*.045
+            q = (mathutils.Vector((t-p).tolist())).to_track_quat('-Z', 'Y'); r = roll(f) if callable(roll) else roll; q = q@mathutils.Quaternion((0, 0, 1), D(r+n[0]*k*1.2)); M = np.eye(4); M[:3, :3] = np.array(q.to_matrix()); M[:3, 3] = p; Ms.append(M)
+            if lens: L.append(lens(f))
+            if focus: Fo.append(np.linalg.norm(np.asarray(focus(f), float)-p) if np.ndim(focus(f)) else focus(f))
+        from rig import key_matrix, key_scalar
+        key_matrix(s.o, fr, Ms)
+        if L: key_scalar(s.c, 'lens', 0, fr, L) if False else s._ks('lens', fr, L)
+        if Fo: s._ks('dof.focus_distance', fr, Fo)
+        s.M = dict(zip(fr, Ms))
+    def _ks(s, path, fr, v):
+        c = s.c
+        if not c.animation_data: c.animation_data_create()
+        if not c.animation_data.action: c.animation_data.action = bpy.data.actions.new('camdata')
+        q = c.animation_data.action.fcurves.new(path); q.keyframe_points.add(len(fr)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(fr, float), np.asarray(v, float)], 1).ravel())
+        for k in q.keyframe_points: k.interpolation = 'LINEAR'
+        q.update(); c.animation_data.action_slot = c.animation_data.action.slots[0]
+def anim_light(o, frames, vals):
+    l = o.data; l.animation_data_create().action = bpy.data.actions.new('le'); q = l.animation_data.action.fcurves.new('energy'); q.keyframe_points.add(len(frames)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(frames, float), np.asarray(vals, float)], 1).ravel()); q.update(); l.animation_data.action_slot = l.animation_data.action.slots[0]
+def anim_socket(tree, sock_path, frames, vals):
+    if not tree.animation_data: tree.animation_data_create()
+    if not tree.animation_data.action: tree.animation_data.action = bpy.data.actions.new('ns')
+    q = tree.animation_data.action.fcurves.new(sock_path); q.keyframe_points.add(len(frames)); q.keyframe_points.foreach_set('co', np.stack([np.asarray(frames, float), np.asarray(vals, float)], 1).ravel())
+    for k in q.keyframe_points: k.interpolation = 'LINEAR'
+    q.update(); tree.animation_data.action_slot = tree.animation_data.action.slots[0]
+
+# ---------------------------------------------------------------- terrain
+def terrain(name, hf, x0, x1, y0, y1, nx, ny, mat, warp=None, attrs=None):
+    """grid heightfield; warp maps (u,v in 0..1) -> denser sampling where it matters"""
+    u, v = np.meshgrid(np.linspace(0, 1, nx), np.linspace(0, 1, ny), indexing='ij')
+    if warp: u, v = warp(u, v)
+    X, Y = x0+(x1-x0)*u, y0+(y1-y0)*v; Z = hf(X, Y)
+    P = np.stack([X, Y, Z], -1).reshape(-1, 3) if not isinstance(Z, tuple) else np.stack(Z, -1).reshape(-1, 3); f = grid_faces(nx, ny); a = {k: g(X, Y, Z).ravel() for k, g in (attrs or {}).items()}
+    return mesh_obj(name, P, f, mat, attrs=a)
+
+# ---------------------------------------------------------------- sea
+def sea(res=14, size=60, rep=(3, 3), wave=.6, chop=.9, wind=12., align=.4, wdir=0., t0=1., speed=1., mat=None, z=0., depth=200., seed=0, frames=None, foam=True, small=.02, foam_cov=0., loc=(0, 0)):
+    o = mesh_obj('sea', [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)], mat); m = o.modifiers.new('o', 'OCEAN'); m.geometry_mode = 'GENERATE'; m.repeat_x, m.repeat_y = rep; m.resolution = m.viewport_resolution = res; m.spatial_size = size; m.size = 1.; m.wave_scale = wave; m.choppiness = chop; m.wind_velocity = wind; m.wave_alignment = align; m.wave_direction = wdir; m.random_seed = seed; m.depth = depth; m.wave_scale_min = small
+    if foam: m.use_foam = True; m.foam_layer_name = 'foam'; m.foam_coverage = foam_cov
+    f0, f1 = frames; m.time = t0; o.animation_data_create().action = bpy.data.actions.new('sea'); q = o.animation_data.action.fcurves.new('modifiers["o"].time'); q.keyframe_points.add(2); q.keyframe_points.foreach_set('co', [f0, t0+f0/FPS*speed, f1, t0+f1/FPS*speed]); q.extrapolation = 'LINEAR'
+    for k in q.keyframe_points: k.interpolation = 'LINEAR'
+    q.update(); o.animation_data.action_slot = o.animation_data.action.slots[0]; o.location = (loc[0]-size*rep[0]/2, loc[1]-size*rep[1]/2, z); o.data.polygons[0].use_smooth = True; return o
+def water_mat(deep=(.006, .022, .030), shallow=(.02, .10, .11), rough=.06, bump=.35, bscale=2.2, foam=0., sss=0.):
+    def b(nt, bs):
+        p = nt.geo('Position'); n1 = nt.noise(p, bscale, 6., .62); n2 = nt.noise(p, bscale*7, 3., .6); h = nt.m('ADD', n1, nt.m('MULTIPLY', n2, .18)); cam = nt.t.nodes.new('ShaderNodeCameraData').outputs['View Distance']; k = nt.rng(cam, 5., 260., 1., .12); nt.set(bs.inputs['Normal'], nt.bump(h, nt.m('MULTIPLY', k, bump), .08)); nt.set(bs.inputs['Roughness'], nt.rng(cam, 5., 700., rough, min(.34, rough*3.4)))
+        lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .35; c = nt.mix(lw.outputs['Facing'], shallow, deep)
+        if foam:
+            fa = nt.attr('foam'); fn = nt.noise(p, 5., 9., .68); w = nt.rng(nt.m('ADD', nt.m('MULTIPLY', fa, foam), nt.m('MULTIPLY', nt.m('SUBTRACT', fn, .5), 1.5)), .45, .85, 0., 1., True); c = nt.mix(w, c, (.72, .78, .80)); nt.set(bs.inputs['Roughness'], nt.mix(w, (rough,)*3, (.8,)*3))
+        nt.set(bs.inputs['Base Color'], c)
+    return material('water', b, IOR=1.333, Specular_IOR_Level=.5)
+
+# ---------------------------------------------------------------- particles: position functions baked into one mesh
+def particles(name, frames, posfn, base_v, base_f, mat, coll=None, attrs=None):
+    """posfn(f) -> (centres (N,3), rot (N,3,3) or None, scale (N,)). One mesh, true motion blur."""
+    fr = list(frames); out = []; bv = np.asarray(base_v, float)
+    for f in fr:
+        c, R, s_ = posfn(f); q = bv[None]*np.broadcast_to(np.asarray(s_), (len(c),))[:, None, None] if R is None else np.einsum('nij,kj->nki', R, bv)*np.broadcast_to(np.asarray(s_), (len(c),))[:, None, None]; out.append((c[:, None]+q).reshape(-1, 3))
+    N = len(out[0])//len(bv); F = np.array([[j+i*len(bv) for j in q] for i in range(N) for q in base_f]) if len(set(map(len, base_f))) == 1 else [tuple(j+i*len(bv) for j in q) for i in range(N) for q in base_f]
+    o = mesh_obj(name, out[0]+np.random.default_rng(0).random((len(out[0]), 3))*1e-4, F, mat, attrs={'pid': np.repeat(np.random.default_rng(2).random(N), len(bv)), **(attrs or {})}, coll=coll)
+    from rig import attach_cache; attach_cache(o, np.array(out), fr[0]); return o
+OCTA = (np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1.]]), np.array([[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]))
+def euler_mats(a):
+    cx, cy, cz = np.cos(a).T; sx, sy, sz = np.sin(a).T
+    return np.stack([np.stack([cy*cz, sx*sy*cz-cx*sz, cx*sy*cz+sx*sz], -1), np.stack([cy*sz, sx*sy*sz+cx*cz, cx*sy*sz-sx*cz], -1), np.stack([-sy, sx*cy, cx*cy], -1)], 1)
+def snowfall(frames, center, box_, n, vel=(-.4, .2, -1.1), size=(.004, .011), swirl=.25, seed=5, mat=None, emit=0.):
+    """periodic box of flakes around `center(f)`"""
+    rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); ph = rng.random((n, 3))*6.28; sz = rng.uniform(*size, n); vk = rng.uniform(.7, 1.3, n)[:, None]; bx = np.asarray(box_, float); vel = np.asarray(vel, float)
+    def fn(f):
+        t = f/FPS; q = p0*bx+vel*vk*t+swirl*np.sin(ph+t*np.array([1.3, 1.7, .9])*1.6); c = np.asarray(center(f) if callable(center) else center, float); q = (q-c+bx/2) % bx+c-bx/2
+        e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sz*smooth(e, 0, .03)
+    m = mat or material('flake', None, Base_Color=(.95, .96, 1.), Roughness=.6, Emission_Color=(.8, .88, 1., 1), Emission_Strength=emit); return particles('snow', frames, fn, OCTA[0], OCTA[1], m)
+def rainfall(frames, center, box_, n, vel=(-1.5, .5, -9.), length=.16, r=.0011, seed=8, mat=None):
+    rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); bx = np.asarray(box_, float); vel = np.asarray(vel, float); d = nrm(vel); a = nrm(np.cross(d, (0, 1, .1))); b = np.cross(d, a); bv = np.array([a*r, (-.5*a+.866*b)*r, (-.5*a-.866*b)*r]); bv = np.vstack([bv-d*length/2, bv+d*length/2]); sk = rng.uniform(.6, 1.25, n)
+    def fn(f):
+        c = np.asarray(center(f) if callable(center) else center, float); q = p0*bx+vel*sk[:, None]*f/FPS; q = (q-c+bx/2) % bx+c-bx/2; e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sk*(e > .02)
+    m = mat or material('rain', None, Base_Color=(.8, .85, .9), Roughness=.05, Transmission_Weight=.0, Alpha=.32, Specular_IOR_Level=1., Emission_Color=(.6, .7, .85, 1), Emission_Strength=.03); return particles('rain', frames, fn, bv, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], m)
+
+# ---------------------------------------------------------------- props
+def beam_mat(name, col, strength, falloff=1.4):
+    """additive light shaft: UV.x across, UV.y along"""
+    m = bpy.data.materials.new('NF_'+name); m.use_nodes = True; nt = NT(m.node_tree); m.node_tree.nodes.remove(m.node_tree.nodes['Principled BSDF']); uv = nt.t.nodes.new('ShaderNodeUVMap').outputs[0]; x, y, _ = nt.sep(uv)
+    a = nt.m('POWER', nt.m('SINE', nt.m('MULTIPLY', x, math.pi)), 1.6); b = nt.m('POWER', nt.m('SUBTRACT', 1., y), falloff); n = nt.noise(nt.vm('MULTIPLY', nt.geo('Position'), (1, 1, .3)), .9, 4.); e = nt.n('ShaderNodeEmission', None, Color=col, Strength=nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('MULTIPLY', a, b), nt.rng(n, .25, .75, .45, 1.2)), strength)); t = nt.n('ShaderNodeBsdfTransparent')
+    ad = nt.n('ShaderNodeAddShader', None, i0=e.outputs[0], i1=t.outputs[0]); m.node_tree.links.new(ad.outputs[0], m.node_tree.nodes['Material Output'].inputs['Surface']); return m
+def cone_beam(name, length, r0, r1, mat, parent=None, planes=1):
+    """soft headlight / lighthouse beam: open cone, fresnel-softened by UV profile"""
+    n = 48; a = np.linspace(0, 2*np.pi, n+1); t = np.linspace(0, 1, 12)[:, None]; r = r0+(r1-r0)*t; v = np.stack([np.broadcast_to(length*t, (12, n+1)), r*np.cos(a), r*np.sin(a)], -1).reshape(-1, 3); uv = np.stack([np.full((12, n+1), .5), np.broadcast_to(t, (12, n+1))], -1).reshape(-1, 2); o = mesh_obj(name, v, grid_faces(12, n+1), mat, uv=uv); o.visible_shadow = False; o.visible_diffuse = False; o.visible_glossy = False; o.parent = parent; return o
+def cone_mat(name, col, strength, falloff=1.6):
+    m = bpy.data.materials.new('NF_'+name); m.use_nodes = True; nt = NT(m.node_tree); m.node_tree.nodes.remove(m.node_tree.nodes['Principled BSDF']); y = nt.sep(nt.t.nodes.new('ShaderNodeUVMap').outputs[0])[1]; g = nt.t.nodes.new('ShaderNodeNewGeometry'); f = nt.m('ABSOLUTE', nt.vm('DOT_PRODUCT', g.outputs['Normal'], g.outputs['Incoming'])); e = nt.n('ShaderNodeEmission', None, Color=col, Strength=nt.m('MULTIPLY', nt.m('MULTIPLY', nt.m('POWER', f, 1.7), nt.m('POWER', nt.m('SUBTRACT', 1., y), falloff)), strength)); t = nt.n('ShaderNodeBsdfTransparent'); ad = nt.n('ShaderNodeAddShader', None, i0=e.outputs[0], i1=t.outputs[0]); m.node_tree.links.new(ad.outputs[0], m.node_tree.nodes['Material Output'].inputs['Surface']); return m
+def flock(frames, path, n=11, scale=1., gap=1.6, flapT=26, mat=None, seed=4, heading=0., sp=1.1, lead=None, detail=.35, dirv=(1, 0, 0)):
+    """V of flying pelicans; the real bird mesh (no hair) in a flap cycle"""
+    from pelican import Pelican; P = Pelican(detail, 3); rng = np.random.default_rng(seed); import bird_mats; M = bird_mats.build_mats() if mat is None else None; parts = ('skin', 'coat', 'skull', 'bill', 'rim', 'pouch', 'flight', 'covert', 'arm', 'armcoat', 'tail', 'leg', 'foot'); K = 24; cyc = {k: [] for k in parts}
+    for i in range(K):
+        a = 2*np.pi*i/K; u = .5+.5*math.sin(a); w = [('spread', 1.), ('up', max(0, u*1.5-.55)), ('down', max(0, (1-u)*1.25-.55))]; o = P.pose(hip=V(0, 0, -.02*math.sin(a-.6)), pitch=6., head=V(.44, 0, .055), hpitch=-4., neck0=1.5, neck1=1.2, wingL=w, wingR=w, flap=-math.cos(a)*.8, footL=(V(-.42, .05, -.03), -70, 0), footR=(V(-.42, -.05, -.03), -70, 0), tail=.0)
+        for k in parts: cyc[k].append(o[k]-V(0, 0, 0))
+    row = []; k = 0
+    for i in range(n): s_ = 1 if i % 2 else -1; r = (i+1)//2; row.append(V(-r*gap*sp, s_*r*gap*.72, rng.uniform(-.12, .12))+rng.normal(0, .10, 3))
+    ph = rng.random(n)*K; Rz_ = Rz(heading); fr = list(frames); objs = []
+    for k_ in parts:
+        out = []
+        for f in fr:
+            c = np.asarray(path(f), float); vs = []
+            for i in range(n):
+                q = (ph[i]*.6-row[i][0]*2.2+f*K/flapT) % K; a = int(q); t = q-a; v = cyc[k_][a]*(1-t)+cyc[k_][(a+1) % K]*t; vs.append((v+row[i]+V(0, 0, .05*math.sin(f*.05+i)))@Rz_.T*scale+c)
+            out.append(np.vstack(vs))
+        T = P.topo[k_]; nv = T['f'].max()+1; F = np.vstack([T['f']+i*nv for i in range(n)]); at = {kk: np.tile(vv, (n,)+(1,)*(np.ndim(vv)-1)) for kk, vv in T.get('a', {}).items()}
+        o = mesh_obj('flock_'+k_, out[0]+np.random.default_rng(0).random(out[0].shape)*1e-3, F, mat or M[k_], uv=np.tile(T['uv'], (n, 1)) if 'uv' in T else None, attrs=at); from rig import attach_cache; attach_cache(o, np.array(out), fr[0]); objs.append(o)
+    return objs
+def loose_feather(frames, fn, L=.12, mat=None):
+    """fn(f)->(pos, R) hero feather"""
+    from pelican import blade; import bird_mats; m = mat or bird_mats.feather_mat('heroF', bird_mats.WHITE, bird_mats.CHAR); nx, ny = 24, 9; x, y, w = blade(nx, ny, 'flight'); W = L*.13; v = np.stack([np.broadcast_to((x-.45)[:, None]*L, (nx, ny)), y[None]*w[:, None]*W, -(x[:, None]-.4)**2*L*.35+W*.35*(1-y[None]**2)*w[:, None]], -1).reshape(-1, 3); q = tube([V(-.62*L, 0, -.12*L), V(-.45*L, 0, -.06*L), V(.1*L, 0, .003), V(.5*L, 0, -.005*L)], [.0011, .0011, .0007, .0002], 6); f = np.vstack([grid_faces(nx, ny)]); uv, vv = np.meshgrid(np.linspace(0, 1, ny), np.linspace(0, 1, nx)); fr = list(frames)
+    def P(f): p, R = fn(f); return v@np.asarray(R).T+p
+    def Q(f): p, R = fn(f); return q[0]@np.asarray(R).T+p
+    o = mesh_obj('feather', P(fr[0]), f, m, uv=np.stack([uv, vv], -1).reshape(-1, 2), attrs=dict(rnd=np.full(nx*ny, .3), dark=smooth(vv, .45, .95).ravel()*.85)); from rig import attach_cache; attach_cache(o, np.array([P(f) for f in fr]), fr[0]); s_ = mesh_obj('quill', Q(fr[0]), q[1], material('quill', None, Base_Color=(.75, .68, .55), Roughness=.35)); attach_cache(s_, np.array([Q(f) for f in fr]), fr[0]); return o
