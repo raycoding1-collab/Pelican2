@@ -16,5 +16,7 @@ def build(frames, wake=None, vdir=None, vshow=None, mwn=(.20, .72, -.45), sd=V(1
         # a V of brighter stars: the flock, drawn in the sky
         d = nrm(vdir); s = nrm(np.cross(d, V(0, 0, 1))); u = np.cross(s, d); R = 9500.; P = [d*R+(s*(x+1.6)*.9+u*(y*.62+.12*x))*620 for x, y in VSTAR]; from crab import sph; v, f = merge([sph(p, 15 if i else 21, 10, 12) for i, p in enumerate(P)]); stm = emission('NF_vs', (.85, .92, 1.), 0.); mesh_obj('vstars', v, f, stm); L = merge([tube([P[a], P[b]], 2.2, 6) for a, b in ((0, 1), (0, 2), (1, 3), (2, 4), (3, 5), (4, 6))]); lm = emission('NF_vl', (.45, .68, 1.), 0.); mesh_obj('vlines', *L, lm)
         for mm, g in ((stm, 26.), (lm, .75)):
-            nd = [n for n in mm.node_tree.nodes if n.type == 'EMISSION'][0]; anim_socket(mm.node_tree, f'nodes["{nd.name}"].inputs[1].default_value', frames, [g*vshow(f, g < 2) for f in frames])
+            # unlit, they are clear glass: never a dark dot or line in front of the sky
+            nd = [n for n in mm.node_tree.nodes if n.type == 'EMISSION'][0]; nd.inputs[1].default_value = g; t_ = NT(mm.node_tree); mx = t_.t.nodes.new('ShaderNodeMixShader'); mm.node_tree.links.new(t_.n('ShaderNodeBsdfTransparent', None).outputs[0], mx.inputs[1]); mm.node_tree.links.new(nd.outputs[0], mx.inputs[2]); mm.node_tree.links.new(mx.outputs[0], mm.node_tree.nodes['Material Output'].inputs['Surface'])
+            anim_socket(mm.node_tree, f'nodes["{mx.name}"].inputs[0].default_value', frames, [vshow(f, g < 2) for f in frames])
     sun(V(.9, .1, .25), .16, (.55, .68, 1.), 6.); return dict(fog=dict(density=.00012, height=60., base=0, color=(.05, .10, .18), sun_color=(.45, .24, .20), sun_dir=sd, sun_pow=8., strength=1., start=40.))
