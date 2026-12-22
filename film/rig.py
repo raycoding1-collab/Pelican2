@@ -85,7 +85,7 @@ class Actor:
     def __init__(s, bike=True, crab=True, detail=1.0, scarf=True, fine=1):
         s.P = Pelican(detail); s.M = bird_mats.build_mats(); s.ob = {}; T = s.P.topo
         for k, t in T.items():
-            n = (t['f'].max() if hasattr(t['f'], 'max') else max(max(q) for q in t['f']))+1; at = dict(t.get('a', {}))
+            n = t['f'].max()+1; at = dict(t.get('a', {}))
             if k == 'scarf': at['knit'] = np.stack([t['uv'][:, 0]*44, t['uv'][:, 1]*13, 0*t['uv'][:, 0]], -1)
             s.ob[k] = mesh_obj('pel_'+k, np.zeros((n, 3))+np.random.default_rng(0).random((n, 3))*.01, t['f'], s.M[k], uv=t.get('uv'), attrs=at)
         s.nf = len(s.P.f_r)//4+s.P.h_n; s.ob['fuzz'] = fuzz_object('pel_fuzz', s.nf, 4, s.M['fuzz'], .00030)

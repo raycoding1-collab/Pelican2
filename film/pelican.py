@@ -55,16 +55,16 @@ def foot_mesh():
     parts, web = [], []; A = D(44)
     def toe(a, L, r0, n=34):
         t = np.linspace(0, 1, n); x = -.030+t*(math.cos(a)*L+.030); y = np.sin(a)*t*L*1.02; z = .0098*(1-.42*t)-.0075*t**3+.0026*(1-smooth(t, 0, .3)); kn = 1+.13*np.exp(-((t-.46)/.055)**2)+.12*np.exp(-((t-.74)/.05)**2)
-        r = r0*(1-.40*t)*kn*np.sqrt(np.clip(1-((t-.93)/.07)**2*(t > .93)*.97, 0, 1)); v, f = tube(np.stack([x, y, z], 1), r, 14, up=(0, 0, 1)); v = v*V(1, 1, 1); d = nrm(V(math.cos(a), math.sin(a), 0)); e = V(x[-1], y[-1], z[-1])
-        cl, cf = tube(catmull([e-d*.006+V(0, 0, .0016), e+d*.004+V(0, 0, .0014), e+d*.0105-V(0, 0, .0016)], 9), np.array([.0030, .0031, .0030, .0028, .0025, .0021, .0016, .0011, .0004])*r0/.0082, 10); return [((v, f), 1.), ((cl, cf), 2.)]
+        r = r0*(1-.40*t)*kn*np.sqrt(np.clip(1-((t-.93)/.07)**2*(t > .93)*.97, 0, 1)); v, f = tube(np.stack([x, y, z], 1), r, 14, up=(0, 0, 1), cap=False); d = nrm(V(math.cos(a), math.sin(a), 0)); e = V(x[-1], y[-1], z[-1])
+        cl, cf = tube(catmull([e-d*.006+V(0, 0, .0016), e+d*.004+V(0, 0, .0014), e+d*.0105-V(0, 0, .0016)], 9), np.array([.0030, .0031, .0030, .0028, .0025, .0021, .0016, .0011, .0002])*r0/.0082, 10, cap=False); return [((v, f), 1.), ((cl, cf), 2.)]
     for a, L in ((A, .128), (0., .136), (-A, .128)):
         for g, w in toe(a, L, .0082): parts.append(g); web.append(np.full(len(g[0]), w))
-    v, f = tube(catmull([V(-.020, 0, .008), V(-.036, 0, .006), V(-.047, 0, .002)], 12), .0066*np.sqrt(np.linspace(1, .04, 12)), 12); parts.append((v, f)); web.append(np.ones(len(v)))
+    v, f = tube(catmull([V(-.020, 0, .008), V(-.036, 0, .006), V(-.047, 0, .002)], 12), .0066*np.sqrt(np.linspace(1, .01, 12)), 12, cap=False); parts.append((v, f)); web.append(np.ones(len(v)))
     nr, na = 26, 73; r = np.linspace(0, 1, nr)[:, None]; a = np.linspace(-1, 1, na)[None]; toe_ = np.abs(np.cos(a*np.pi)); edge = (.094+.026*toe_**2.5-.004*np.abs(a)); ang = a*A
     X = -.030+r*(np.cos(ang)*edge+.030); Y = np.sin(ang)*r*edge*1.02; tt = r*edge/.13; zm = .0098*(1-.42*tt)-.0075*tt**3-.0034*(1-toe_**2)*np.sin(r*np.pi*.9)-.0010*np.sin(r*34+3*np.cos(a*6))*(1-toe_**2)*r; th = .0011+.0022*toe_**8
     up, dn = np.stack([X, Y, zm+th], -1).reshape(-1, 3), np.stack([X, Y, zm-th], -1).reshape(-1, 3); q = grid_faces(nr, na); K = nr*na; rim = [[(nr-1)*na+j, (nr-1)*na+j+1, K+(nr-1)*na+j+1, K+(nr-1)*na+j] for j in range(na-1)]
     parts.append((np.vstack([up, dn]), [tuple(x) for x in np.vstack([q, q[:, ::-1]+K, np.array(rim)])])); web.append(np.tile(np.broadcast_to(toe_**6, (nr, na)).ravel(), 2))
-    v, f = merge(parts); return v, f, np.concatenate(web)
+    v, f = merge(parts); return v, np.array(f), np.concatenate(web)
 SAD_X, SAD_L = -.355, .265
 def seat(X):
     """soft body on a hard saddle: whatever would sink into the leather is pressed up on top of it"""
@@ -358,6 +358,6 @@ class Pelican:
         T['flight'] = ft(2*b.sum(), 12, 5, np.tile(f[b, 5], 2), 3); T['covert'] = ft(2*(~b).sum(), 7, 5, np.tile(f[~b, 5], 2), 4); T['finger'] = ft(8, 9, 5, .75, 5); T['armcoat'] = ft(2*len(s.af), 6, 4, 0., 8)
         ta = grid_faces(31, 12, True); T['arm'] = dict(f=np.vstack([ta, ta+31*12])); T['tail'] = ft(15, 9, 5, .35, 6); T['thigh'] = ft(180, 6, 5, 0., 7)
         tl = grid_faces(50, 18, True); T['leg'] = dict(f=np.vstack([tl, tl+50*18]), a=dict(t=np.tile(np.repeat(np.concatenate([np.linspace(0, .96, 41), np.linspace(.965, 1, 9)]), 18), 2)))
-        fv, ff, fw = s.foot0; ff = [tuple(q) for q in ff]; T['foot'] = dict(f=ff+[tuple(int(i)+len(fv) for i in q) for q in ff], a=dict(web=np.tile(fw, 2)))
+        fv, ff, fw = s.foot0; T['foot'] = dict(f=np.vstack([ff, ff+len(fv)]), a=dict(web=np.tile(fw, 2)))
         w = grid_faces(73, 14, True); w = np.where(w >= 72*14, w-72*14, w); uvw = np.stack([np.repeat(np.arange(72)/72., 14), np.tile(np.arange(14)/14., 72)], -1); T['scarf'] = dict(f=np.vstack([w, w+72*14]), uv=np.tile(uvw, (2, 1)))
         return T
