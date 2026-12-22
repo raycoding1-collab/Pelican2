@@ -96,7 +96,7 @@ class Actor:
             ff = np.vstack([grid_faces(7, 6, True)+i*42 for i in range(N_FR*2)]); s.ob['fringe'] = mesh_obj('fringe', np.random.default_rng(0).random((N_FR*2*42, 3)), ff, s.M['scarf'], attrs=dict(knit=np.random.default_rng(0).random((N_FR*2*42, 3))*4))
         else: s.ob['scarf'].hide_render = True
         s.crab = Crab(s.bike['bell'], s.bike['M']['brass']) if (bike and crab) else None
-    def bake(s, f0, f1, fn, start=None, preroll=36):
+    def bake(s, f0, f1, fn, start=None, preroll=36, slow=1.):
         """bake frames f0-1..f1+1; cloth always simulated from `start` so any chunk reproduces the same motion"""
         start = f0 if start is None else start; fr = list(range(f0-1, f1+2)); out = {k: [] for k in s.ob}; bk = {k: [] for k in ('root', 'turn', 'wheelF', 'wheelR', 'crank', 'p1', 'p-1', 'chain')}; cr = {'body': [], 'eye': [], 'dome': []}; s.log = {}
         need = s.scarf; sim0 = start-preroll if need else f0-1
@@ -110,7 +110,7 @@ class Actor:
                 for i, c in enumerate(s.cl):
                     A, T, B, rad = s.P.scarf_anchor(g, off=(0, 26)[i]); A, T, rad = xf(M, A[None])[0], M[:3, :3]@T, M[:3, :3]@rad
                     if c.x is None: c.reset(A, T, B, rad*.4+nrm(np.asarray(q['wind'])+V(0, 0, -2.)))
-                    x = c.step(A, T, B, np.asarray(q['wind'], float), sph, f/FPS); fl = q.get('floor')
+                    x = c.step(A, T, B, np.asarray(q['wind'], float), sph, f*slow/FPS, dt=slow/FPS); fl = q.get('floor')
                     if fl is not None: c.x[..., 2] = np.maximum(c.x[..., 2], fl+.008)
                     if full: v, b, N = Cloth.mesh(c.x); out[f'tail{i}'].append(v); out['fringe'].append(fringe(b))
                 if full: a, b = out['fringe'].pop(), out['fringe'].pop(); out['fringe'].append(np.vstack([b, a]))

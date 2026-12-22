@@ -15,11 +15,25 @@ class Ctx:
     def __init__(s, name, f0, f1, n):
         s.name, s.f0, s.f1, s.n = name, f0, f1, n
         s.fr = list(range(f0-1, f1+2)); s.spp = 1.; s.cyc = {}; s.fog = None
-    def actor(s, fn, **k):
-        s.A = rig.Actor(**k); s.A.bake(s.f0, s.f1, fn, start=1); return s.A
+    def actor(s, fn, slow=1., flag=None, **k):
+        s.A = rig.Actor(**k); s.A.bake(s.f0, s.f1, fn, start=1, slow=slow)
+        if flag is None: flag = s.name in FLAGGED
+        if flag: loose_feather(s.fr, lambda f: flag_at(fn(f), f*slow), .165)
+        return s.A
     def finish(s):
         if s.fog: apply_fog(s.fog)
 
+FLAGGED = {'S10', 'S11', 'S12', 'S13', 'S14', 'S15', 'S16', 'S17', 'S18', 'S19', 'S21', 'S22', 'S23', 'S24', 'S25', 'S26', 'S27', 'F1', 'F2', 'F3', 'F4'}
+def front_pt(q, p):
+    """bike-space point on the steering assembly -> world"""
+    import bike as bk
+    M = q.get('bike', q['root']); return rig.xf(M, (bk.HEAD_B+rot(bk.STEER, q.get('steer', 0.))@(np.asarray(p, float)-bk.HEAD_B))[None])[0]
+FLAG_AT = V(.575, -.060, .785)
+def flag_at(q, f, L=.165):
+    """the flock's feather, tucked into the basket like a flag; it leans and flutters with the wind"""
+    M = q.get('bike', q['root']); w = np.asarray(q['wind'], float); sp = float(np.linalg.norm(w)); k = min(1., sp/9.); R0 = M[:3, :3]
+    up = nrm(R0@V(-.10, -.10, 1.)+nrm(w+1e-6)*(.25+.85*k)); up = nrm(up+V(.05*math.sin(f*1.9), .10*math.sin(f*2.7+.6), .04*math.sin(f*2.2))*(.25+k)); sd = nrm(np.cross(up, R0@V(1., .5, 0))); n = np.cross(up, sd); tw = .5*math.sin(f*2.3+1.)*(.15+k); R = np.stack([up, sd, n], 1)@Rx(tw)
+    return front_pt(q, FLAG_AT)+up*L*.50, R
 def head_pt(p, M, loc=(0, 0, 0)):
     """world position of a point given in head space"""
     R, hp = Pelican.head_frame(None, p)

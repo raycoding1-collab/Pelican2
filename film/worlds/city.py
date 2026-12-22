@@ -72,7 +72,7 @@ def build(frames, x0=-14, x1=95, rain=9000, rc=None, fishat=None, seed=11):
     for x in np.arange(x0+6, x1+80, 15.):
         for s in (1, -1): xx = x+(7.5 if s > 0 else 0); C += [tube(catmull([V(xx, s*(W+.45), 0), V(xx, s*(W+.45), 4.6), V(xx, s*(W+.1), 5.25), V(xx, s*(W-.9), 5.4)], 22), np.linspace(.065, .035, 22), 9)]; o = boxes('lh', [(V(xx, s*(W-1.1), 5.36), V(.24, .62, .07), None)], emission('NF_lh', (1., .74, .42), 22.), .01); lamp((xx, s*(W-1.1), 5.25), 95, (1., .70, .40), .15)
     v, f = merge(C); mesh_obj('cables', v, f, ir); from crab import sph; v, f = merge([sph((x1+rng.uniform(20, 110), rng.choice([-1.9, 1.9])+rng.uniform(-.6, .6), rng.uniform(.55, .8)), .11, 8, 10) for _ in range(16)]); mesh_obj('traffic', v, f, emission('NF_tr', (1., .80, .55), 40.)); v, f = merge([sph((x1+rng.uniform(20, 110), 2.4+rng.uniform(-.6, .6), rng.uniform(.6, .8)), .09, 8, 10) for _ in range(12)]); mesh_obj('traffic2', v, f, emission('NF_tr2', (1., .05, .03), 26.))
-    if rain: rainfall(frames, rc or V(6, 0, 2.6), (16, 9.6, 5.4), rain, (-.9, .3, -9.2), .17, .0010); splashes(frames, rc or V(6, 0, 0), (16, 8.8), 700)
+    if rain: rcc = V(6, 0, 2.6) if rc is None else rc; rainfall(frames, rcc, (16, 9.6, 5.4), rain, (-.9, .3, -9.2), .17, .0010); splashes(frames, rcc, (16, 8.8), 700)
     sky((.012, .012, .030), (.060, .034, .070), V(0, 0, 1), (.2, .1, .2), .0, 5., strength=1.); return dict(fog=dict(density=.016, height=14., base=0, color=(.090, .050, .115), sun_color=(.12, .07, .13), sun_dir=V(1, 0, .1), strength=1., start=5.))
 def splashes(frames, c, bx, n, z=.012, seed=9):
     """little crowns where drops land"""
