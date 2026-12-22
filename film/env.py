@@ -94,7 +94,7 @@ def terrain(name, hf, x0, x1, y0, y1, nx, ny, mat, warp=None, attrs=None):
 def sea(res=14, size=60, rep=(3, 3), wave=.6, chop=.9, wind=12., align=.4, wdir=0., t0=1., speed=1., mat=None, z=0., depth=200., seed=0, frames=None, foam=True, small=.02, foam_cov=0., loc=(0, 0)):
     o = mesh_obj('sea', [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 1, 2)], mat); m = o.modifiers.new('o', 'OCEAN'); m.geometry_mode = 'GENERATE'; m.repeat_x, m.repeat_y = rep; m.resolution = m.viewport_resolution = res; m.spatial_size = size; m.size = 1.; m.wave_scale = wave; m.choppiness = chop; m.wind_velocity = wind; m.wave_alignment = align; m.wave_direction = wdir; m.random_seed = seed; m.depth = depth; m.wave_scale_min = small
     if foam: m.use_foam = True; m.foam_layer_name = 'foam'; m.foam_coverage = foam_cov
-    f0, f1 = frames; m.time = t0; o.animation_data_create().action = bpy.data.actions.new('sea'); q = o.animation_data.action.fcurves.new('modifiers["o"].time'); q.keyframe_points.add(2); q.keyframe_points.foreach_set('co', [f0, t0+f0/FPS*speed, f1, t0+f1/FPS*speed]); q.extrapolation = 'LINEAR'
+    f0, f1 = frames[0], frames[-1]; m.time = t0; o.animation_data_create().action = bpy.data.actions.new('sea'); q = o.animation_data.action.fcurves.new('modifiers["o"].time'); q.keyframe_points.add(2); q.keyframe_points.foreach_set('co', [f0, t0+f0/FPS*speed, f1, t0+f1/FPS*speed]); q.extrapolation = 'LINEAR'
     for k in q.keyframe_points: k.interpolation = 'LINEAR'
     q.update(); o.animation_data.action_slot = o.animation_data.action.slots[0]; o.location = (loc[0]-size*rep[0]/2, loc[1]-size*rep[1]/2, z); o.data.polygons[0].use_smooth = True; return o
 def water_mat(deep=(.006, .022, .030), shallow=(.02, .10, .11), rough=.06, bump=.35, bscale=2.2, foam=0., sss=0.):

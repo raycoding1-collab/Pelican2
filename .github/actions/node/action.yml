@@ -1,0 +1,12 @@
+name: render node
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with: { path: ~/blender, key: blender-4.5.18 }
+    - shell: bash
+      run: |
+        if [ ! -x ~/blender/blender ]; then mkdir -p ~/blender; curl -sSL --retry 5 https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz | tar xJ -C ~/blender --strip-components=1; fi
+        (sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 ffmpeg) >/dev/null
+        pip install -q OpenEXR opencv-python-headless numpy
+        ~/blender/blender -b --version | head -1

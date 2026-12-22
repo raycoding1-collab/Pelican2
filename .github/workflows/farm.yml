@@ -1,0 +1,42 @@
+name: farm
+on:
+  push:
+    paths: ['farm/job.json']
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { matrix: '${{ steps.p.outputs.matrix }}', name: '${{ steps.p.outputs.name }}', width: '${{ steps.p.outputs.width }}', spp: '${{ steps.p.outputs.spp }}', exr: '${{ steps.p.outputs.exr }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 farm/plan.py
+  render:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy: { fail-fast: false, max-parallel: 20, matrix: '${{ fromJSON(needs.plan.outputs.matrix) }}' }
+    env: { W: '${{ needs.plan.outputs.width }}', SPP: '${{ needs.plan.outputs.spp }}', EXR: '${{ needs.plan.outputs.exr }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/node
+      - run: python3 farm/work.py ${{ matrix.items }}
+      - if: always() && env.EXR != 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: 'res-${{ matrix.id }}', path: out/res, retention-days: 7, compression-level: 0 }
+      - if: always() && env.EXR == 'true'
+        uses: actions/upload-artifact@v4
+        with: { name: 'exr-${{ matrix.id }}', path: out, retention-days: 30, compression-level: 0 }
+  collect:
+    needs: [plan, render]
+    if: always() && needs.plan.outputs.exr != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'res-*', merge-multiple: true, path: res }
+      - env: { GH_TOKEN: '${{ github.token }}', N: '${{ needs.plan.outputs.name }}' }
+        run: |
+          tar cf "$N.tar" -C res . ; ls -la "$N.tar"
+          gh release view farm-previews -R $GITHUB_REPOSITORY >/dev/null 2>&1 || gh release create farm-previews -R $GITHUB_REPOSITORY --prerelease --target "$GITHUB_SHA" --title "Render previews" --notes "Low-resolution work-in-progress frames from the render farm."
+          gh release upload farm-previews "$N.tar" -R $GITHUB_REPOSITORY --clobber
