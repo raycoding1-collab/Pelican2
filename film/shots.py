@@ -15,8 +15,8 @@ class Ctx:
     def __init__(s, name, f0, f1, n):
         s.name, s.f0, s.f1, s.n = name, f0, f1, n
         s.fr = list(range(f0-1, f1+2)); s.spp = 1.; s.cyc = {}; s.fog = None
-    def actor(s, fn, slow=1., flag=None, **k):
-        s.A = rig.Actor(**k); s.A.bake(s.f0, s.f1, fn, start=1, slow=slow)
+    def actor(s, fn, slow=1., flag=None, rolling=False, **k):
+        s.A = rig.Actor(**k); s.A.bake(s.f0, s.f1, fn, start=1, slow=slow, rolling=rolling)
         if flag is None: flag = s.name in FLAGGED
         if flag: loose_feather(s.fr, lambda f: flag_at(fn(f), f*slow), .165)
         return s.A

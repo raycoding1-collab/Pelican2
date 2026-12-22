@@ -75,7 +75,7 @@ def S17(c):
 def F2(c):
     R = Ride(cruise(9., 0, 40.), desert.path, gear=3.4); W = desert.build(c.fr, dust=lambda f: V(R.s(f)-.5, -.8, .10), xr=(20, 110)); c.fog = W['fog']; st = lambda f: R.state(f)[0]['root']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.3, 16.); face(p, f, (), **EMO['fierce']); return dict(pose=p, wind=V(-7.5, 5.2, -2.6), crab=dict(out=.8), **q)
-    c.actor(fn); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.50, -1.62, .36)), lambda f: rel(st(f), V(1.0, .25, 1.24)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8)))
+    c.actor(fn, rolling=True); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.50, -1.62, .36)), lambda f: rel(st(f), V(1.0, .25, 1.24)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8)))
 
 # ------------------------------------------------------------------ city
 def headlamp(c, st, fr, e=60, spread=38, beam=True, col=(1., .74, .42), length=6.5, k=.30):

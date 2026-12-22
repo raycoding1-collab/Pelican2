@@ -98,12 +98,14 @@ class Actor:
             ff = np.vstack([grid_faces(7, 6, True)+i*42 for i in range(N_FR*2)]); s.ob['fringe'] = mesh_obj('fringe', np.random.default_rng(0).random((N_FR*2*42, 3)), ff, s.M['scarf'], attrs=dict(knit=np.random.default_rng(0).random((N_FR*2*42, 3))*4))
         else: s.ob['scarf'].hide_render = True
         s.crab = Crab(s.bike['bell'], s.bike['M']['brass']) if (bike and crab) else None
-    def bake(s, f0, f1, fn, start=None, preroll=36, slow=1.):
+    def bake(s, f0, f1, fn, start=None, preroll=36, slow=1., rolling=False):
         """bake frames f0-1..f1+1; cloth always simulated from `start` so any chunk reproduces the same motion"""
         start = f0 if start is None else start; fr = list(range(f0-1, f1+2)); out = {k: [] for k in s.ob}; bk = {k: [] for k in ('root', 'turn', 'wheelF', 'wheelR', 'crank', 'p1', 'p-1', 'chain')}; cr = {'body': [], 'eye': [], 'dome': []}; s.log = {}
         need = s.scarf; sim0 = start-preroll if need else f0-1
         for f in range(sim0, f1+2):
-            q = fn(max(f, start-1) if f < start-1 else f); M = q['root']; full = f >= f0-1; p = q['pose']
+            q = fn(max(f, start-1) if f < start-1 else f)
+            if rolling and f < start-1: q = dict(q); M = q['root'].copy(); M[:3, 3] += (f-start+1)*(fn(start)['root'][:3, 3]-M[:3, 3]); q['root'] = M      # already at speed while the scarf settles
+            M = q['root']; full = f >= f0-1; p = q['pose']
             if full: o = s.P.pose(**p); g = s.P.g
             else: pp = dict(DEF); pp.update(p); g = s.P.body_grid(pp)
             if s.scarf:

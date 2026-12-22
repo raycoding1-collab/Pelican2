@@ -195,7 +195,8 @@ class Pelican:
         for i in range(30):
             q = .0+.96*i/29; n = int(lerp(17, 9, q))
             for j in range(n): A.append((q+rng.normal(0, .008), (j+.5*(i % 2)+rng.uniform(-.2, .2))/n*2*np.pi, lerp(.050, .030, q)*rng.uniform(.85, 1.15), lerp(.0165, .0105, q), rng.uniform(.12, .30)))
-        s.af = np.array(A)
+        yk = np.array([(-(k+.5)/4*.055, 2*np.pi*(j+.5*(k % 2))/16+rng_y.uniform(-.1, .1), rng_y.uniform(.060, .072), rng_y.uniform(.0125, .0150), rng_y.uniform(.02, .05)) for rng_y in [np.random.default_rng(77)] for k in range(4) for j in range(16)])      # shoulder yoke: feathers rooted inside the body that lie out over the joint
+        s.af = np.vstack([np.array(A), yk])
     def _init_tail(s):
         n = 15; s.tl = np.linspace(-1, 1, n); s.tlL = .135-.03*np.abs(s.tl)
 
@@ -280,7 +281,7 @@ class Pelican:
         la, lb, lh = .245, .265, .145*lerp(.62, 1, clamp((P['ls']-.62)/.38)); W = S0+P['W']; dv = W-S0; d = np.linalg.norm(dv); mx = (la+lb)*.985
         if d > mx: W = S0+dv/d*mx; dv = W-S0; d = mx
         d = max(d, .06); u = dv/np.linalg.norm(dv); h = nrm(P['E']-u*(P['E']@u)); x = (la*la-lb*lb+d*d)/(2*d); y = math.sqrt(max(la*la-x*x, 0)); El = S0+u*x+h*y
-        tip = W+nrm(P['T'])*lh; J = np.array([S0-lat*sd*.03, S0, El, W, tip]); arm = catmull(J, 41)[10:]          # S..tip
+        tip = W+nrm(P['T'])*lh; J = np.array([S0-lat*sd*.03, S0, El, W, tip]); arm_ = catmull(J, 41); arm = arm_[10:]          # S..tip
         qa = np.concatenate([np.linspace(0, .28, 11), np.linspace(.28, .72, 11)[1:], np.linspace(.72, 1, 11)[1:]]); f = s.wf
         q = f[:, 0]; R = np.stack([np.interp(q, qa, arm[:, i]) for i in range(3)], 1); A = nrm(np.gradient(arm, axis=0)); A = nrm(np.stack([np.interp(q, qa, A[:, i]) for i in range(3)], 1))
         di, dm, do = nrm(P['di']), nrm(P['dm']), nrm(P['do']); t1 = smooth(q, 0, .6)[:, None]; t2 = smooth(q, .66, 1.)[:, None]
@@ -291,10 +292,10 @@ class Pelican:
         dir2 = nrm(dr-N*top*np.where(big, 0, .16)[:, None]); out = []
         for k, nx in ((1, 12), (2, 7)):
             m = f[:, 7] == k; out.append(feathers(R0[m], dir2[m], (N*top)[m], L[m], wd[m], nx, 5, 'flight' if k == 1 else 'contour', .18, (.07+(.10*q[m]*flex/.22 if k == 1 else .02))*np.where(k == 1, 1, 1)))
-        rad = np.interp(np.linspace(0, 1, len(arm)), [0, .3, .5, .72, 1], [.056, .036, .029, .022, .007]); av, _ = tube(arm, rad, 12, cap=False)
-        i = s.af[:, 0]*(len(arm)-1.001); k0 = i.astype(int); tt = (i-k0)[:, None]; Lp = lambda Q: Q[k0]*(1-tt)+Q[k0+1]*tt
-        Ta = nrm(np.gradient(arm, axis=0)); c = Lp(arm); Ta = nrm(Lp(Ta)); e1 = nrm(np.cross(Ta, V(.03, .02, 1))); e2 = np.cross(Ta, e1); rd = np.cos(s.af[:, 1:2])*e1+np.sin(s.af[:, 1:2])*e2; ra = np.interp(i, np.arange(len(arm)), rad)[:, None]
-        q2 = s.af[:, 0]; drA = nrm((di*(1-smooth(q2, 0, .6))[:, None]+dm*smooth(q2, 0, .6)[:, None])*.55+Ta*.62); drA = nrm(drA-rd*np.sum(drA*rd, 1, keepdims=True))
+        rad = np.interp(np.linspace(0, 1, len(arm)), [0, .3, .5, .72, 1], [.056, .036, .029, .022, .007]); bare = rad*(1-.10*(1-smooth(np.linspace(0, 1, len(arm)), 0, .22))); u_ = (np.arange(10)/10.)[:, None]; in_ = hip+ax*.215-S0; stub = arm[0]+(1-u_)*.8*in_; av, _ = tube(np.vstack([stub, arm]), np.concatenate([bare[0]*u_[:, 0]**.8+.0004, bare]), 12, cap=False)      # the shoulder tapers to a closed point deep inside the body
+        yoke = np.minimum(s.af[:, :1], 0); i = np.maximum(s.af[:, 0], 0)*(len(arm)-1.001); k0 = i.astype(int); tt = (i-k0)[:, None]; Lp = lambda Q: Q[k0]*(1-tt)+Q[k0+1]*tt
+        Ta = nrm(np.gradient(arm, axis=0)); c = Lp(arm)+yoke*nrm(-in_*.6+(arm[3]-arm[0])*4); Ta = nrm(Lp(Ta)); e1 = nrm(np.cross(Ta, V(.03, .02, 1))); e2 = np.cross(Ta, e1); rd = np.cos(s.af[:, 1:2])*e1+np.sin(s.af[:, 1:2])*e2; ra = np.interp(i, np.arange(len(arm)), rad)[:, None]
+        q2 = np.maximum(s.af[:, 0], 0); drA = nrm((di*(1-smooth(q2, 0, .6))[:, None]+dm*smooth(q2, 0, .6)[:, None])*.55+Ta*.62); drA = nrm(drA-rd*np.sum(drA*rd, 1, keepdims=True))
         out.append(feathers(c+rd*(ra-.002), nrm(drA+rd*s.af[:, 4:5]), rd, s.af[:, 2], s.af[:, 3], 6, 4, 'contour', .22, .14))
         # three fingertip feathers curling over the grip
         g = sum(w for nm, w in spec if nm == 'grip')/tot; fd = nrm(P['T']); fn = nrm(np.cross(fd, lat)*1.0+V(0, 0, .3)); k = np.arange(4)-1.5
@@ -356,7 +357,7 @@ class Pelican:
         def ft(N, nx, ny, dark, seed): F, uv, r = feather_topo(N, nx, ny, seed); return dict(f=F, uv=uv, a=dict(rnd=r, dark=np.repeat(np.broadcast_to(dark, (N,)), nx*ny).astype(float)))
         T['brow'] = ft(2*s.NB, 7, 5, .82, 1); T['brow']['f'] = (grid_faces(7, 5, True)[None]+np.arange(2*s.NB)[:, None, None]*35).reshape(-1, 4); T['crest'] = ft(26, 10, 3, 0., 2); f = s.wf; b = f[:, 7] == 1
         T['flight'] = ft(2*b.sum(), 12, 5, np.tile(f[b, 5], 2), 3); T['covert'] = ft(2*(~b).sum(), 7, 5, np.tile(f[~b, 5], 2), 4); T['finger'] = ft(8, 9, 5, .75, 5); T['armcoat'] = ft(2*len(s.af), 6, 4, 0., 8)
-        ta = grid_faces(31, 12, True); T['arm'] = dict(f=np.vstack([ta, ta+31*12])); T['tail'] = ft(15, 9, 5, .35, 6); T['thigh'] = ft(180, 6, 5, 0., 7)
+        ta = grid_faces(41, 12, True); T['arm'] = dict(f=np.vstack([ta, ta+41*12])); T['tail'] = ft(15, 9, 5, .35, 6); T['thigh'] = ft(180, 6, 5, 0., 7)
         tl = grid_faces(50, 18, True); T['leg'] = dict(f=np.vstack([tl, tl+50*18]), a=dict(t=np.tile(np.repeat(np.concatenate([np.linspace(0, .96, 41), np.linspace(.965, 1, 9)]), 18), 2)))
         fv, ff, fw = s.foot0; T['foot'] = dict(f=np.vstack([ff, ff+len(fv)]), a=dict(web=np.tile(fw, 2)))
         w = grid_faces(73, 14, True); w = np.where(w >= 72*14, w-72*14, w); uvw = np.stack([np.repeat(np.arange(72)/72., 14), np.tile(np.arange(14)/14., 72)], -1); T['scarf'] = dict(f=np.vstack([w, w+72*14]), uv=np.tile(uvw, (2, 1)))
