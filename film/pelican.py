@@ -180,7 +180,7 @@ class Pelican:
         sm = p['smile']; n = 44; t = np.linspace(0, 1, n); x = .050+.405*t
         zc = -.010-.040*t**1.6; hook = smooth(t, .955, 1.)
         w = np.interp(t, [0, .1, .35, .6, .82, .93, 1], [.0365, .0335, .0255, .0215, .0225, .0190, .0075]); h = np.interp(t, [0, .1, .3, .6, .9, 1], [.0275, .021, .0135, .0095, .0085, .0050])
-        lift = sm*.013*np.exp(-((t-.02)/.10)**2)-sm*.004*np.exp(-((t-.32)/.14)**2)
+        lift = sm*.009*np.exp(-((t-.02)/.10)**2)-sm*.0015*np.exp(-((t-.32)/.14)**2)
         m = 18; a = np.linspace(0, 2*np.pi, m, endpoint=False); ca, sa = np.cos(a), np.sin(a)
         ridge = np.exp(-(ca/.30)**2)*(sa > 0)
         Y = w[:, None]*np.sign(ca)*np.abs(ca)**.85; Zt = np.where(sa > 0, h[:, None]*(np.abs(sa)**.8+.30*ridge), h[:, None]*.32*sa)
@@ -219,7 +219,7 @@ class Pelican:
                 if up: edU = ed
                 else: ed = np.minimum(ed, edU-D(.5))
                 tt = np.linspace(0, 1, ne)[:, None]; el = ed+(top-ed)*tt**1.15; rr = r*np.where(tt < .02, 1.030, np.where(tt < .14, 1.095+.02*np.sin(np.pi*tt/.14), 1.085+.03*tt))
-                P = c+rr[..., None]*(np.cos(el)[..., None]*(np.cos(a)[None, :, None]*F+np.sin(a)[None, :, None]*S)+np.sin(el)[..., None]*U); L.append(hp+P.reshape(-1, 3)@Rh.T)
+                P = c+rr[..., None]*(np.cos(el)[..., None]*(np.cos(a)[None, :, None]*F+np.sin(a)[None, :, None]*S)+np.sin(el)[..., None]*U); sr_ = V(.076, .0600, .0625); wb = smooth(np.maximum(tt*np.ones_like(a), np.abs(a)[None]/D(92)*(tt > .10)), .80, 1.)[..., None]; P = P*(1-wb)+s.skull_fn(nrm(P/sr_))*1.012*wb; L.append(hp+P.reshape(-1, 3)@Rh.T)
             # brow tuft
             nb = 13; q = np.linspace(-1, 1, nb); bt = D(p['btilt'+k]); lift = p['brow'+k]
             base = c+U*(r*1.22+lift*.015-.0040*q[:, None]**2+np.sin(bt)*q[:, None]*.020)+F*(r*.45)+S*(q*.0200-.001)[:, None]

@@ -32,7 +32,7 @@ def snowcap(ctx, posefn, mat):
     """snow resting on his head"""
     n, m = 14, 26; a = np.linspace(0, 1, n)[:, None]; b = np.linspace(0, 2*np.pi, m, endpoint=False)[None]
     r = .047*a**.8*(1+.12*np.sin(3*b+1)*a)
-    L = np.stack([-.004+r*1.15*np.cos(b), r*np.sin(b)*.92, .0625+.026*(1-a**2.2)*np.ones_like(b)-(a**2)*.018+.003*np.sin(b*5+a*7)], -1).reshape(-1, 3)
+    L = np.stack([-.004+r*1.15*np.cos(b), r*np.sin(b)*.92, .0615+.017*(1-a**2.6)*(1+.30*np.sin(2*b+1)*a+.22*np.sin(5*b)*a)-(a**2)*.018+.0022*np.sin(b*5+a*9)*a+.0015*np.sin(a*14+b)], -1).reshape(-1, 3)
     out = []
     for f in ctx.fr:
         q = posefn(f); R, hp = Pelican.head_frame(None, q['pose']); out.append(rig.xf(q['root'], hp+L@R.T))

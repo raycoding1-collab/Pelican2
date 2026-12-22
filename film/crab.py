@@ -17,7 +17,7 @@ class Crab:
         if not walking:
             c, f = merge([tube([V(-.012, 0, -.030), V(-.004, 0, -.006)], .006, 10), tube([V(-.012, -.016, -.036), V(-.012, .016, -.036)], .012, 12), tube([V(0, 0, -.008), V(0, 0, .02)], .004, 8)]); k = mesh_obj('bellmount', c, f, brass); k.parent = parent
     def build(s, out=1., look=0., pitch=0., blink=0., ph=0., claw=0., lift=0.):
-        P = []; o = out; z0 = lerp(.010, -.006, o)+lift; x0 = lerp(.0, .020, o); P.append(sph(V(x0-.006, 0, z0), (.020, .017, .0105)))
+        P = []; o = out; hid = max(0., 1-o/.12); z0 = lerp(.010, -.006, o)+lift; x0 = lerp(.0, .020, o); P.append(sph(V(x0-.006, 0, z0), (.020, .017, .0105)))
         E = []; H = V(x0+.010, 0, z0+.003); Rl = Rz(look)@Ry(-pitch)
         for sd in (1, -1):
             top = H+Rl@V(.010, sd*.0085, lerp(.004, .023, o)+.001*math.sin(ph*2+sd)); P.append(tube(catmull([H+V(-.002, sd*.005, 0), lerp(H, top, .5)+V(.002, sd*.0015, 0), top], 8), np.linspace(.0026, .0019, 8), 9)); e = sph(top, (.0052, .0052, .0062*(1-.85*blink)+.0004)); E.append(e)
@@ -28,4 +28,4 @@ class Crab:
             for i in range(3):
                 a = D(60+34*i)*sd; f = ph+i*2.1+(0 if sd > 0 else np.pi); st = .006*math.sin(f); up_ = max(0, math.cos(f))*.006; r0 = V(x0-.006, 0, z0-.004)+V(math.cos(a)*.013, math.sin(a)*.013, 0); kn = r0+V(math.cos(a)*.017*o+st*.5, math.sin(a)*.019*o, .007+up_); ft = kn+V(math.cos(a)*.010*o+st, math.sin(a)*.011*o, -.020-(.0 if s.w else -.006)+up_*.6)
                 P.append(tube(catmull([r0, kn, ft], 10), np.array([.0030, .0031, .0030, .0028, .0027, .0025, .0021, .0017, .0011, .0004]), 7))
-        v, f = merge(P); ve, fe = merge(E); return v, f, ve, fe
+        v, f = merge(P); ve, fe = merge(E); k = 1-.62*hid; c0 = V(-.004, 0, .010); return c0*hid+(v-c0*hid)*k, f, c0*hid+(ve-c0*hid)*k, fe

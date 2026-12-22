@@ -26,9 +26,9 @@ def agx(x, slope=(1, 1, 1), power=1.12, sat=1.14, offset=0.):
 BASE = dict(exp=0., temp=0., tint=0., power=1.12, sat=1.16, slope=(1, 1, 1), offset=0., bloom=.055, bloom_th=1.1, hal=.018,
             vig=.22, grain=.020, ca=.00035, shafts=None, shadows=(0, 0, 0), highs=(0, 0, 0), streak=0., haze=0.)
 LOOK = {  # one line per world: this is the colour script
-    'dawn':    dict(exp=.12, sat=1.12, shadows=(-.010, .000, .022), highs=(.018, .004, -.014), bloom=.085),
+    'dawn':    dict(exp=.20, power=1.26, sat=1.22, shadows=(-.010, .000, .022), highs=(.018, .004, -.014), bloom=.085),
     'night':   dict(exp=.55, sat=1.18, shadows=(-.010, -.002, .020), highs=(.016, .004, -.010), bloom=.11, hal=.03, grain=.026),
-    'morning': dict(exp=.05, sat=1.16, shadows=(-.006, .000, .016), highs=(.012, .004, -.006)),
+    'morning': dict(exp=.18, power=1.18, sat=1.20, shadows=(-.006, .000, .016), highs=(.012, .004, -.006)),
     'coast':   dict(exp=.10, sat=1.24, shadows=(-.012, .004, .018), highs=(.020, .006, -.018), bloom=.08),
     'forest':  dict(exp=.18, sat=1.26, shadows=(-.004, .004, .004), highs=(.022, .006, -.018), bloom=.09),
     'desert':  dict(exp=.05, sat=1.20, shadows=(-.010, .000, .016), highs=(.020, .004, -.014), bloom=.06),

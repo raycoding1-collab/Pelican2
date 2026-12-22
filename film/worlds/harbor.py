@@ -33,7 +33,7 @@ def pier(M, x0=-34., snow=False, rng=None):
         T = [t for t in tops if t[1]*s > 0]
         for a, b in zip(T, T[1:]):
             u = np.linspace(0, 1, 26)[:, None]; q = a*(1-u)+b*u; q[:, 2] += -.12-.30*np.sin(np.pi*u[:, 0]); R.append(tube(q, .017, 8))
-        for t in T: a = np.linspace(0, 6*np.pi, 60); R.append(tube(np.stack([t[0]+.142*np.cos(a), t[1]+.142*np.sin(a), t[2]-.16+a/60.], 1), .017, 7))
+        for t in T: a = np.linspace(0, 6*np.pi, 60); R.append(tube(np.stack([t[0]+.142*np.cos(a), t[1]+.142*np.sin(a), t[2]-.30+a/150.], 1), .017, 7))
     v, f = merge(R); mesh_obj('ropes', v, f, M['rope'])
     if snow:
         it = []
@@ -44,7 +44,7 @@ def pier(M, x0=-34., snow=False, rng=None):
 def lamp_post(p, M, on=0., col=(1., .62, .26), h=3.1, sn=False):
     p = np.asarray(p, float); v, f = merge([tube([p, p+V(0, 0, .5)], [.075, .055], 14), tube([p+V(0, 0, .5), p+V(0, 0, h)], .030, 12), tube(catmull([p+V(0, 0, h-.05), p+V(.0, -.10, h+.20), p+V(0, -.38, h+.24), p+V(0, -.52, h+.06)], 24), .017, 10)]); mesh_obj('lp', v, f, M['iron']); c = p+V(0, -.52, h-.10); a = np.linspace(0, 2*np.pi, 25)[:-1]
     prof = [(.03, .16), (.07, .15), (.20, .04), (.215, .02), (.20, .025), (.06, .13)]; v = np.vstack([np.stack([c[0]+r*np.cos(a), c[1]+r*np.sin(a), np.full(24, c[2]+z)], 1) for r, z in prof]); mesh_obj('shade', v, grid_faces(len(prof), 24, True), M['iron']); from crab import sph; v, f = sph(c+V(0, 0, .0), V(.075, .075, .09)); mesh_obj('bulb', v, f, emission('NF_bulb', col, 30.*on+.02))
-    if on: lamp(c-V(0, 0, .11), 55*on, col, .07)
+    if on: lamp(c-V(0, 0, .11), (520 if on > .9 else 60)*on, col, .06)
     return c
 def lighthouse(at, M, H=24., on=0.):
     at = np.asarray(at, float); z = np.linspace(0, 1, 30); r = 2.9*(1-.42*z)**1.1; a = np.linspace(0, 2*np.pi, 49)[:-1]; v = np.stack([at[0]+r[:, None]*np.cos(a), at[1]+r[:, None]*np.sin(a), np.broadcast_to((at[2]+z*H)[:, None], (30, 48))], -1).reshape(-1, 3)
@@ -101,11 +101,11 @@ def build(mode, frames, track=0., bump=.35, lampon=None):
     mesh_obj('farsea', [(-300, -9000, SEA-.12), (9000, -9000, SEA-.12), (9000, 9000, SEA-.12), (-300, 9000, SEA-.12)], [(0, 1, 2, 3)], wm)
     if mode == 'dawn':
         sd = V(1, .16, .075); sky((.17, .27, .45), (.98, .60, .42), sd, (1., .48, .20), .85, 7., 28., .99985, [dict(scale=.42, cover=.50, soft=.30, col=(.66, .52, .56), shade=(.26, .28, .40), height=.10, stretch=2.6, edge=2.2, seed=1, alpha=.85), dict(scale=1.5, cover=.40, soft=.35, col=(.85, .62, .54), shade=(.42, .38, .48), height=.16, stretch=3.4, edge=1.6, seed=4, alpha=.55)], strength=.95, curve=.42)
-        sun(sd, 3.0, (1., .60, .34), 1.0); fog = dict(density=.0062, height=16., base=SEA, color=(.50, .47, .54), sun_color=(1.35, .72, .40), sun_dir=sd, sun_pow=5., strength=.88, start=4.)
+        sun(sd, 4.4, (1., .58, .32), 1.0); fog = dict(density=.0044, height=14., base=SEA, color=(.50, .47, .54), sun_color=(1.35, .72, .40), sun_dir=sd, sun_pow=5., strength=.88, start=4.)
     elif night:
         sd = V(-.45, -.8, .62); sky((.006, .012, .034), (.026, .045, .090), sd, (.30, .42, .75), .10, 10., 0, .9999, [dict(scale=.5, cover=.62, soft=.35, col=(.040, .055, .100), shade=(.012, .017, .034), height=.14, stretch=1.6, edge=.25, seed=2)], strength=1.)
         sun(sd, .42, (.45, .60, 1.), 1.5); fog = dict(density=.010, height=22., base=SEA, color=(.020, .036, .075), sun_color=(.030, .045, .085), sun_dir=sd, strength=1., start=3.)
     else:
-        sd = V(-.72, -.62, .24); sky((.20, .38, .66), (.88, .76, .68), sd, (1., .70, .42), .55, 7., 0, .9999, [dict(scale=.55, cover=.50, soft=.25, col=(.95, .86, .80), shade=(.45, .50, .64), height=.12, stretch=2., edge=.8, seed=7)], strength=.80)
-        sun(sd, 4.2, (1., .78, .56), .8); fog = dict(density=.0060, height=18., base=SEA, color=(.68, .70, .78), sun_color=(1.05, .84, .66), sun_dir=sd, strength=.85, start=4.)
+        sd = V(-.30, -.92, .34); sky((.20, .38, .66), (.88, .76, .68), sd, (1., .70, .42), .55, 7., 0, .9999, [dict(scale=.55, cover=.50, soft=.25, col=(.95, .86, .80), shade=(.45, .50, .64), height=.12, stretch=2., edge=.8, seed=7)], strength=.80)
+        sun(sd, 5.4, (1., .80, .60), .8); fog = dict(density=.0060, height=18., base=SEA, color=(.68, .70, .78), sun_color=(1.05, .84, .66), sun_dir=sd, strength=.85, start=4.)
     return dict(M=M, fog=fog, lh=lh, tops=tops, lamps=LP, sun=sd)

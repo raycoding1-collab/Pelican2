@@ -39,7 +39,7 @@ def S03(c):
         if f > 70: p['verge'] = lerp(.62, 1.5, smooth(f, 74, 84))
         p['smile'] = lerp(p['smile']*.6, 1.2, smooth(f, 112, 124)); p['head'] = p['head']-V(0, 0, .012*math.exp(-((f-76)/5.)**2)); return p, M
     def fn(f): p, M = pose(f); return dict(pose=p, root=M, wind=V(-1.6, .9, .1))
-    c.actor(fn, bike=False); tip = lambda f: head_pt(*pose(f), loc=(.405, 0, -.0405)); loose_feather(c.fr, feather_down(land, tip), .13)
+    c.actor(fn, bike=False); tip = lambda f: head_pt(*pose(f), loc=(.405, 0, -.0405)); loose_feather(c.fr, feather_down(land, tip), .165)
     Cam(66, 2.8).bake(c.fr, moving(V(15.95, -3.25, 2.0), V(15.62, -3.08, 1.96), 135, 'lin'), lambda f: V(14.22, -1.66, lerp(1.94, 1.86, smooth(f, 30, 75))), shake=.35,
                       focus=lambda f: lerp(head_pt(*pose(f), loc=(.05, -.02, 0)), tip(f), .30*float(smooth(f, 66, 80))))
     keyarea(V(16.6, -.5, 2.3), 62, (1, .66, .40), V(14, -1.56, 1.95), .5); keyarea(V(12.6, -2.9, 2.7), 24, (.62, .74, 1.), V(14, -1.56, 1.9), .6)
@@ -65,16 +65,16 @@ def S06(c):
         if fr: p['wingL'] = p['wingR'] = [('up', 1.), ('spread', .15)] if f > HG+2 else [('spread', 1-fr+.01), ('up', fr+.3)]
         return dict(pose=p, root=M, wind=V(-4., .4, .2) if f < HG else V(0, .3, 7.))
     c.actor(fn, bike=False); Cam(42).bake(c.fr, lambda f: V(17.2, -12.5, .35), lambda f: V(14.4, 0, .28), shake=.12)
-    rng = np.random.default_rng(4); N = 2600; a = rng.uniform(0, 6.28, N); cr = rng.random(N) < .62
-    v0 = np.where(cr, rng.uniform(1.2, 3.4, N), rng.uniform(.1, 1.0, N)); vz = np.where(cr, rng.uniform(1.6, 4.4, N), rng.uniform(3., 7.6, N)); sz = rng.uniform(.006, .026, N); xs = path(SP)[0]; st = rng.uniform(0, 3, N)
+    rng = np.random.default_rng(4); N = 9000; a = rng.uniform(0, 6.28, N); cr = rng.random(N) < .62
+    v0 = np.where(cr, rng.uniform(1.2, 3.4, N), rng.uniform(.1, 1.0, N)); vz = np.where(cr, rng.uniform(1.6, 4.4, N), rng.uniform(3., 7.6, N)); sz = .003+.013*rng.random(N)**2.5; xs = path(SP)[0]; st = rng.uniform(0, 3, N)
     def drops(f):
         t = np.maximum(0, (f-SP-st)/24.); r = .12+v0*t; z = harbor.SEA+vz*t-4.9*t*t
         return np.stack([xs+.05+r*np.cos(a), r*np.sin(a), z], 1), None, sz*((z > harbor.SEA-.02) & (f > SP+st))
-    particles('splash', c.fr, drops, OCTA[0], OCTA[1], material('spray', None, Base_Color=(.85, .90, .95), Roughness=.12, Transmission_Weight=.35, IOR=1.33))
-    b = np.linspace(0, 2*np.pi, 65)[:-1]; rr = np.array([.82, .90, .95, 1., 1.08])[:, None]; hh = np.array([0, .035, .055, .03, -.03])[:, None]
-    bv = np.stack([rr*np.cos(b)*(1+.03*np.sin(9*b)), rr*np.sin(b)*(1+.03*np.sin(7*b)), hh+0*b], -1).reshape(-1, 3)
-    def ring(f): t = max(0, (f-SP)/24.); return np.array([[xs+.05, 0, harbor.SEA+.17]]), None, np.array([max(1e-3, (.3+1.7*t)*(t > 0))])
-    particles('ring', c.fr, ring, bv, [tuple(q) for q in grid_faces(5, 64, True)], material('foamring', None, Base_Color=(.62, .70, .74), Roughness=.35))
+    particles('splash', c.fr, drops, OCTA[0], OCTA[1], material('spray', None, Base_Color=(.90, .93, .95), Roughness=.25, Emission_Color=(1., .85, .75, 1), Emission_Strength=.12))
+    N = 1500; a2 = rng.uniform(0, 6.28, N); r2 = rng.uniform(.0, 1., N)**.6; sf = rng.uniform(.012, .045, N); dl = rng.uniform(0, 5, N); from crab import sph; fb = sph((0, 0, 0), (1, 1, .28), 6, 9)
+    def foam(f):
+        t = np.maximum(0, (f-SP-1-dl)/24.); r = (.10+.95*(1-np.exp(-2.2*t)))*(.35+.75*r2); return np.stack([xs+.05+r*np.cos(a2+.3*t), r*np.sin(a2+.3*t), harbor.SEA+.045+.012*np.sin(a2*5+r*9)+0*r], 1), None, sf*np.minimum(t*6, 1)*np.exp(-t*.55)*(t > 0)+1e-5
+    particles('foam', c.fr, foam, fb[0], fb[1], material('foamring', None, Base_Color=(.80, .84, .86), Roughness=.5))
 
 BIKE_N = (V(9.35, .98, 0), math.pi*.985, D(9))
 def parked(steer=.35):
@@ -108,12 +108,12 @@ def S08(c):
         return dict(pose=p, root=M, wind=V(-.8, -.5, 0), bike=BM, steer=st, crab=cr, floor=.03)
     c.actor(fn); BR = BM[:3, :3]@rot(bk.STEER, st); bell = rig.xf(BM, (bk.HEAD_B+rot(bk.STEER, st)@(bk.BELL-bk.HEAD_B))[None])[0]
     a = np.linspace(0, 1, 12)[:, None]; t = np.linspace(0, 2*np.pi, 32, endpoint=False)[None]
-    cv = np.stack([.031*np.sin(a*1.25)*np.cos(t)*1.12, .031*np.sin(a*1.25)*np.sin(t)*1.12, .027*np.cos(a*1.25)+.016*(1-a**2.5)*(1+.1*np.sin(4*t))], -1).reshape(-1, 3)
+    cv = np.stack([.031*np.sin(a*1.25)*np.cos(t)*1.12, .031*np.sin(a*1.25)*np.sin(t)*1.12, .027*np.cos(a*1.25)+.0095*(1-a**3)*(1+.35*np.sin(3*t+a*4)*a+.25*np.sin(7*t+2)*a)+.0025*np.sin(a*9+2*t)*(1-a)], -1).reshape(-1, 3)
     cv = np.vstack([cv, cv*V(.985, .985, .93)-V(0, 0, .002)]); fc = np.vstack([grid_faces(12, 32, True), grid_faces(12, 32, True)[:, ::-1]+384])
     def cap(f): k = max(0, f-pop)/24.; q = Ry(1.6*k)@Rx(-3.8*k); return bell+(cv@q.T+V(-.35*k, -.55*k, .020*float(smooth(f, pop, pop+3))+.25*k-4.9*k*k))@BR.T
     o = mesh_obj('bellcap', cap(1), fc, H['M']['snow']); rig.attach_cache(o, np.array([cap(f) for f in c.fr]), c.fr[0])
     d = nrm(V(-.52, -1.0, .34)); Cam(85, 3.6).bake(c.fr, moving(bell+d*.86, bell+d*.62, 105), lambda f: bell+V(0, 0, .008), shake=.25, focus=lambda f: bell+d*.026+V(0, 0, .004))
-    L = keyarea(bell+V(1.6, -2.6, 1.0), 0, (1., .86, .62), bell, .35); anim_light(L, c.fr, [240*math.exp(-((f-32)/9.)**2)+7 for f in c.fr]); keyarea(bell+V(-.9, .7, .9), 9, (.45, .62, 1.), bell, .6)
+    L = keyarea(bell+V(1.6, -2.6, 1.0), 0, (1., .86, .62), bell, .35); anim_light(L, c.fr, [240*math.exp(-((f-32)/9.)**2)+20 for f in c.fr]); keyarea(bell+V(-.9, .7, .9), 9, (.45, .62, 1.), bell, .6)
     snowfall(c.fr, bell+V(0, -.1, .1), (1.5, 1.5, 1.2), 420, (-.25, .1, -.62), (.0014, .0036), .10, emit=.02); snowfall(c.fr, bell+V(0, 3., .6), (6, 5, 4), 2600, (-.3, .1, -.8), (.004, .009), .2, 11, emit=.02)
 
 @shot('night')
@@ -140,7 +140,7 @@ def S10(c):
         p['troll'] += w*16; p['hroll'] = -w*20; p['head'] = p['head']+V(0, w*.07, .02); p['jaw'] = 7*float(smooth(f, 5, 20)*(1-smooth(f, 40, 52)))+5*float(smooth(f, 60, 70))
         return dict(pose=p, wind=V(1.8+f*.05, .3, .2), crab=dict(out=lerp(.35, 1., float(smooth(f, 44, 60))), look=0., ph=f*.6, claw=float(smooth(f, 50, 60))*.9), **q)
     c.actor(fn)
-    Cam(30, 4.5).bake(c.fr, moving(V(-1.75, -.62, .34), V(-2.55, -.80, .40), 75, 'lin'), lambda f: V(lerp(2.6, -.6, smooth(f, 1, 75)), -.06, lerp(.72, .86, smooth(f, 1, 75))), shake=.9, focus=lambda f: V(4.6-R.s(f)-.1, 0, 1.0))
+    Cam(27, 4.5).bake(c.fr, moving(V(-2.05, -.72, .42), V(-3.6, -.98, .55), 75, 'lin'), lambda f: V(lerp(2.6, -.9, smooth(f, 1, 75)), -.08, lerp(.78, .90, smooth(f, 1, 75))), shake=.9, focus=lambda f: V(4.6-R.s(f)-.1, 0, 1.0))
     snowfall(c.fr, V(1, 0, 1.6), (9, 6, 3.6), 1800, (-.2, .3, -.6), (.003, .008), .2, emit=.05)
     rng = np.random.default_rng(5); N = 900; bt = rng.uniform(-10, 76, N); vv = np.stack([rng.uniform(-.5, .9, N), rng.choice([-1, 1], N)*rng.uniform(.1, .7, N), rng.uniform(.4, 1.5, N)], 1); sz = rng.uniform(.002, .007, N); b0 = np.array([4.6-R.s(x) for x in bt])
     def kick(f): t = np.maximum(0, (f-bt)/24.); P = np.stack([b0-.45+vv[:, 0]*t, -.1+vv[:, 1]*t, .05+vv[:, 2]*t-4.9*t*t], 1); return P, None, sz*((t > 0) & (P[:, 2] > .02))
