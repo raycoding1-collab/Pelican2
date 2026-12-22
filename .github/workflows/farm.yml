@@ -7,21 +7,24 @@ permissions: { contents: write }
 jobs:
   plan:
     runs-on: ubuntu-latest
-    outputs: { matrix: '${{ steps.p.outputs.matrix }}', name: '${{ steps.p.outputs.name }}', width: '${{ steps.p.outputs.width }}', spp: '${{ steps.p.outputs.spp }}', exr: '${{ steps.p.outputs.exr }}' }
+    outputs: { matrix: '${{ steps.p.outputs.matrix }}', name: '${{ steps.p.outputs.name }}', width: '${{ steps.p.outputs.width }}', spp: '${{ steps.p.outputs.spp }}', exr: '${{ steps.p.outputs.exr }}', os: '${{ steps.p.outputs.os }}' }
     steps:
       - uses: actions/checkout@v4
       - id: p
         run: python3 farm/plan.py
   render:
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ${{ needs.plan.outputs.os }}
     timeout-minutes: 350
     strategy: { fail-fast: false, max-parallel: 20, matrix: '${{ fromJSON(needs.plan.outputs.matrix) }}' }
     env: { W: '${{ needs.plan.outputs.width }}', SPP: '${{ needs.plan.outputs.spp }}', EXR: '${{ needs.plan.outputs.exr }}' }
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/node
-      - run: python3 farm/work.py ${{ matrix.items }}
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/node
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/winnode
+      - run: python farm/work.py ${{ matrix.items }}
       - if: always() && env.EXR != 'true'
         uses: actions/upload-artifact@v4
         with: { name: 'res-${{ matrix.id }}', path: out/res, retention-days: 7, compression-level: 0 }

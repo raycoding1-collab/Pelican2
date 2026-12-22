@@ -1,7 +1,7 @@
 """blender -b -P film/render.py -- SHOT f0 f1 WIDTH SPP OUTDIR [step]"""
 import sys, os, time; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'worlds'))
 import bpy
-a = sys.argv[sys.argv.index('--')+1:]; shot, f0, f1, W, spp, out = a[0], int(a[1]), int(a[2]), int(a[3]), int(a[4]), a[5]; step = int(a[6]) if len(a) > 6 else 1
+a = sys.argv[sys.argv.index('--')+1:]; shot, f0, f1, W, spp, out = a[0], int(a[1]), int(a[2]), int(a[3]), int(a[4]), os.path.abspath(a[5]); step = int(a[6]) if len(a) > 6 else 1
 bpy.ops.wm.read_factory_settings(use_empty=True)
 from core import *; import shots; from timeline import starts
 n = starts()[0][shot][1] if shot in starts()[0] else 60; t0 = time.time(); os.makedirs(out, exist_ok=True)

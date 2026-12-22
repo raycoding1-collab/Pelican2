@@ -19,4 +19,4 @@ tag = lambda t: '{}-{:04d}-{}'.format(t.split(':')[0], int(t.split(':')[1].split
 m = {'include': [{'id': i, 'items': ' '.join(b), 'tag': tag(b[0])} for i, b in enumerate(bins)]}
 print(f'{len(tasks)} tasks, {len(bins)} jobs, longest {max(load)/60:.1f} min, total {sum(load)/3600:.2f} h', file=sys.stderr)
 with open(os.environ.get('GITHUB_OUTPUT', '/dev/stdout'), 'a') as f:
-    f.write('matrix='+json.dumps(m)+'\n'); [f.write(f'{k}={v}\n') for k, v in dict(name=J['name'], width=J['width'], spp=J['spp'], exr=str(bool(J.get('exr'))).lower()).items()]
+    f.write('matrix='+json.dumps(m)+'\n'); [f.write(f'{k}={v}\n') for k, v in dict(name=J['name'], width=J['width'], spp=J['spp'], exr=str(bool(J.get('exr'))).lower(), os=J.get('os', 'ubuntu-latest')).items()]

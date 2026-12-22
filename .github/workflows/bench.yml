@@ -4,23 +4,20 @@ on:
     paths: ['farm/bench.txt']
 permissions: { contents: write }
 jobs:
-  x64:
-    runs-on: ubuntu-latest
+  run:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-11-arm] } }
+    runs-on: ${{ matrix.os }}
+    env: { W: 3840, SPP: 48, EXR: 'true' }
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/node
-      - run: |
-          lscpu | grep -i "model name\|^CPU(s)\|thread"
-          for j in "S33 60 60" "S12 38 38"; do ~/blender/blender -b -P film/render.py -- $j 3840 48 out | grep "SKY\|BUILD\|FRAME\|Error\|Denoising\|Finishing"; done
-  arm:
-    runs-on: windows-11-arm
-    steps:
-      - uses: actions/checkout@v4
-      - shell: pwsh
-        env: { GH_TOKEN: '${{ github.token }}' }
+      - if: runner.os == 'Linux'
+        uses: ./.github/actions/node
+      - if: runner.os == 'Windows'
+        uses: ./.github/actions/winnode
+      - if: runner.os == 'Linux'
+        run: lscpu | grep "Model name"
+      - run: python farm/work.py S33:60-60/1 S12:38-38/1 S07:60-60/1
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        shell: bash
         run: |
-          (Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, NumberOfLogicalProcessors | Format-List | Out-String).Trim(); (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
-          curl.exe -sSL --retry 5 -o b.zip https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-arm64.zip
-          tar -xf b.zip; $b = (Get-ChildItem -Directory blender-*)[0].FullName + '\blender.exe'; & $b -b --version | Select-Object -First 1
-          foreach ($j in @(@('S33','60','60'), @('S12','38','38'))) { & $b -b -P film/render.py -- $j[0] $j[1] $j[2] 3840 48 out 2>&1 | Select-String 'SKY|BUILD|FRAME|Error|line |Denoising|Finishing' | ForEach-Object { $_.Line } }
-          Get-ChildItem out; Rename-Item out/S33_0060.exr arm_S33_0060.exr; gh release upload farm-previews out/arm_S33_0060.exr -R $env:GITHUB_REPOSITORY --clobber
+          cd out/exr; for f in *.exr; do mv $f ${{ runner.arch }}_$f; done; ls -la; gh release upload farm-previews *.exr -R $GITHUB_REPOSITORY --clobber

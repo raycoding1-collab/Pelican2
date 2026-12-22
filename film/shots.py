@@ -43,11 +43,10 @@ def moving(a, b, n, e='io'):
 def keyarea(p, e, col, tgt, size=.8): return lamp(p, e, col, kind='AREA', size=size, tgt=tgt)
 
 def snowcap(ctx, posefn, mat):
-    """snow resting on his head"""
-    n, m = 14, 26; a = np.linspace(0, 1, n)[:, None]; b = np.linspace(0, 2*np.pi, m, endpoint=False)[None]
-    r = .047*a**.8*(1+.12*np.sin(3*b+1)*a)
-    L = np.stack([-.004+r*1.15*np.cos(b), r*np.sin(b)*.92, .0615+.017*(1-a**2.6)*(1+.30*np.sin(2*b+1)*a+.22*np.sin(5*b)*a)-(a**2)*.018+.0022*np.sin(b*5+a*9)*a+.0015*np.sin(a*14+b)], -1).reshape(-1, 3)
-    out = []
+    """snow resting on his head: a lumpy drift that follows the skull and frays at the edge"""
+    n, m = 34, 110; a = np.linspace(0, 1, n)[:, None]; b = np.linspace(0, 2*np.pi, m, endpoint=False)[None]; cb, sb = np.cos(b), np.sin(b)
+    reach = D(40)+D(7)*np.sin(2*b+.7)+D(5)*np.sin(3*b+2.)+D(9)*(fbm(cb*2.3+4, sb*2.3+4, 4, 6)-.5); th = a*reach; d = np.stack([np.sin(th)*cb-.27*np.cos(th), np.sin(th)*sb, np.cos(th)*np.ones_like(b)], -1); P = Pelican.skull_fn(None, nrm(d)); N = nrm(P/V(.076, .06, .0625)**2)
+    r = th/.7; big = fbm(r*cb*2.2+3, r*sb*2.2+3, 4, 3)-.5; fine = fbm(r*cb*11+3, r*sb*11+3, 4, 9)-.5; h = (.0175*(1-a**3.2)**.62*(1+1.15*big+.35*fine)+.0050+.0040*fine*(a < .97))*np.where(a > .985, .0, 1); L = (P+N*h[..., None]).reshape(-1, 3); out = []
     for f in ctx.fr:
         q = posefn(f); R, hp = Pelican.head_frame(None, q['pose']); out.append(rig.xf(q['root'], hp+L@R.T))
     o = mesh_obj('snowcap', out[0], grid_faces(n, m, True), mat); rig.attach_cache(o, np.array(out), ctx.fr[0]); subsurf(o, 1)

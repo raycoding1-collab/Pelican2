@@ -77,7 +77,7 @@ def bake_sky(w=4096, spp=2, view=None):
             if W_ <= 65000 and (x1-x0)*(y1-y0) <= 45e6: win = (x0, x1, y0, y1); break
         if win and (np.degrees(np.abs(el).max()) > 72 or y1-y0 < 16 or a1-a0 > 2.6): win = None
         if win:
-            I = paint('win', W_, H_, az0, 4 if starry else 2, win); d = nt.vm('NORMALIZE', nt.tc('Generated')); ca, sa = math.cos(az0), math.sin(az0); x_, y_, z_ = nt.sep(d)
+            I = paint('win', W_, H_, az0, 10 if starry else 2, win); d = nt.vm('NORMALIZE', nt.tc('Generated')); ca, sa = math.cos(az0), math.sin(az0); x_, y_, z_ = nt.sep(d)
             u = nt.m('SUBTRACT', .5, nt.m('DIVIDE', nt.m('ARCTAN2', nt.vm('DOT_PRODUCT', d, (-sa, ca, 0.)), nt.vm('DOT_PRODUCT', d, (ca, sa, 0.))), 2*np.pi)); v_ = nt.m('ADD', .5, nt.m('DIVIDE', nt.m('ARCSINE', z_), np.pi))
             U = nt.m('DIVIDE', nt.m('SUBTRACT', nt.m('MULTIPLY', u, float(W_)), float(x0)), float(x1-x0)); V_ = nt.m('DIVIDE', nt.m('SUBTRACT', nt.m('MULTIPLY', v_, float(H_)), float(y0)), float(y1-y0)); q = nt.comb(U, V_, 0.); eps = .0008
             def flat(im): e = t.nodes.new('ShaderNodeTexImage'); e.image = im; e.extension = 'EXTEND'; e.interpolation = 'Linear'; t.links.new(q, e.inputs[0]); return e.outputs[0]

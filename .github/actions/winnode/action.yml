@@ -1,0 +1,16 @@
+name: render node (Windows on ARM)
+runs:
+  using: composite
+  steps:
+    - id: c
+      uses: actions/cache@v4
+      with: { path: ~/blender, key: blender-4.5.18-winarm }
+    - shell: pwsh
+      run: |
+        if (-not (Test-Path ~/blender/blender.exe)) {
+          New-Item -ItemType Directory -Force ~/blender | Out-Null
+          curl.exe -sSL --retry 5 -o "$env:RUNNER_TEMP/b.zip" https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-arm64.zip
+          tar -xf "$env:RUNNER_TEMP/b.zip" -C (Resolve-Path ~/blender).Path --strip-components=1; Remove-Item "$env:RUNNER_TEMP/b.zip"
+        }
+        & (Resolve-Path ~/blender/blender.exe).Path -b --version | Select-Object -First 1
+        (Get-CimInstance Win32_Processor).Name

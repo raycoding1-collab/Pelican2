@@ -49,7 +49,7 @@ def build_mats():
         c = nt.mix(nt.rng(a, .70, .77, 0., 1., True), c, nt.mix(nt.rng(a, .74, .84, 1., 0.), scl, (.10, .06, .05))); nt.set(bs.inputs['Base Color'], c)
     M['eye'] = material('eye', eye, Roughness=.35, Coat_Weight=1., Coat_Roughness=.015, Coat_IOR=1.45, Specular_IOR_Level=.4)
     def leg(nt, bs):
-        w = nt.attr('web'); p = nt.tc('Object'); v = nt.voro(p, 190.); c = nt.mix(nt.rng(nt.noise(p, 50., 4.), .3, .7), (.90, .36, .10), (.95, .50, .20)); nt.set(bs.inputs['Base Color'], c); nt.set(bs.inputs['Normal'], nt.bump(v, .30, .0016))
+        w = nt.attr('web'); p = nt.tc('Object'); v = nt.voro(p, 190.); c = nt.mix(nt.rng(nt.noise(p, 50., 4.), .3, .7), (.90, .36, .10), (.95, .50, .20)); c = nt.mix(nt.rng(w, 0., .8), nt.mix(nt.m('MULTIPLY', .28, 1.), c, (.80, .22, .07)), c); c = nt.mix(nt.rng(w, 1.3, 1.7), c, (.10, .055, .035)); nt.set(bs.inputs['Base Color'], c); nt.set(bs.inputs['Normal'], nt.bump(v, .30, .0016))
         tr = nt.n('ShaderNodeBsdfTranslucent', None, Color=(1, .34, .08)); return nt.n('ShaderNodeMixShader', None, i0=nt.rng(w, 0., .5, .32, .04), i1=bs.outputs[0], i2=tr.outputs[0]).outputs[0]
     M['foot'] = material('foot', leg, Roughness=.45); M['leg'] = material('leg', lambda nt, bs: (nt.set(bs.inputs['Base Color'], nt.mix(nt.rng(nt.attr('t'), .40, .46), WHITE, nt.mix(nt.rng(nt.noise(nt.tc('Object'), 50., 4.), .3, .7), (.90, .36, .10), (.95, .50, .20)))), nt.set(bs.inputs['Normal'], nt.bump(nt.voro(nt.tc('Object'), 170.), .35, .0018)))[0], Roughness=.45)
     def knit(nt, bs):

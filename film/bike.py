@@ -23,9 +23,9 @@ def mats():
     M['lens'] = material('lens', None, Base_Color=(.75, .72, .62), Roughness=.08, Metallic=.6, Coat_Weight=1., Emission_Color=(1., .66, .30, 1), Emission_Strength=0.); M['red'] = material('reflector', None, Base_Color=(.55, .01, .008), Roughness=.12, Coat_Weight=1.)
     return M
 def wheel(name, M, parent, seed=0):
-    e = empty(name, parent); a = np.linspace(0, 2*np.pi, 97)[:-1]
+    e = empty(name, parent); NW = 192; a = np.linspace(0, 2*np.pi, NW+1)[:-1]
     def tor(r, prof):                                       # closed ring from a profile of (dr, y)
-        pr = np.asarray(prof); v = np.stack([(r+pr[None, :, 0])*np.cos(a)[:, None], np.broadcast_to(pr[None, :, 1], (96, len(pr))), (r+pr[None, :, 0])*np.sin(a)[:, None]], -1).reshape(-1, 3); f = grid_faces(97, len(pr), True); f = np.where(f >= 96*len(pr), f-96*len(pr), f); return v, [tuple(q) for q in f]
+        pr = np.asarray(prof); v = np.stack([(r+pr[None, :, 0])*np.cos(a)[:, None], np.broadcast_to(pr[None, :, 1], (NW, len(pr))), (r+pr[None, :, 0])*np.sin(a)[:, None]], -1).reshape(-1, 3); f = grid_faces(NW+1, len(pr), True); f = np.where(f >= NW*len(pr), f-NW*len(pr), f); return v, [tuple(q) for q in f]
     b = np.linspace(0, 2*np.pi, 20, endpoint=False); tw = .0195
     tread = [(np.cos(t)*tw*(1.0+.03*(np.cos(t) > .5)), np.sin(t)*tw) for t in b]; v, f = tor(R-tw, tread); o = mesh_obj(name+'_tire', v, f, M['cream']); o.parent = e; o.data.materials.append(M['rubber'])
     for p, k in zip(o.data.polygons, range(len(o.data.polygons))):
@@ -34,7 +34,7 @@ def wheel(name, M, parent, seed=0):
     # tread knobs so the spin reads
     kn = [];
     for i in range(72):
-        t = i/72*2*np.pi; Rk = np.array([[np.cos(t), 0, -np.sin(t)], [0, 1, 0], [np.sin(t), 0, np.cos(t)]]); kn.append(box(Rk@V(R-.0005, (-1)**i*.006, 0), (.004, .011, .011), Rk))
+        t = i/72*2*np.pi; Rk = np.array([[np.cos(t), 0, -np.sin(t)], [0, 1, 0], [np.sin(t), 0, np.cos(t)]]); fi = (-1)**i*.36; Rf = Rk@np.array([[np.cos(fi), -np.sin(fi), 0], [np.sin(fi), np.cos(fi), 0], [0, 0, 1]]); kn.append(box(Rk@V(R-tw+(tw-.0010)*np.cos(fi), (tw-.0010)*np.sin(fi), 0), (.004, .009, .011), Rf))
     v, f = merge(kn); o = mesh_obj(name+'_knob', v, f, M['rubber'], False); o.parent = e
     sp = []
     for i in range(28):
@@ -57,10 +57,10 @@ def build_bike():
     for y in (1, -1): P += [tube([BBc+V(-.02, y*.022, 0), V(-.16, y*.034, .283), RW+V(0, y*.044, 0)], .0085, 12), tube([s1+V(.0, y*.016, -.03), RW+V(0, y*.044, 0)], .0075, 12)]
     add('frame', P, 'paint', root)
     # fenders
-    def fender(c, r, a0, a1):
-        a = np.linspace(D(a0), D(a1), 40); y = np.linspace(-1, 1, 9); v = np.stack([c[0]+(r-.012*y[None]**2)*np.cos(a)[:, None], np.broadcast_to(.030*y[None], (40, 9)), c[2]+(r-.012*y[None]**2)*np.sin(a)[:, None]], -1).reshape(-1, 3); return v, [tuple(q) for q in grid_faces(40, 9)]
-    o = add('fend_r', [fender(RW, R+.020, 20, 178)], 'paint', root); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .002
-    o = add('fend_f', [fender(FW, R+.020, 28, 150)], 'paint', front); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .002
+    def fender(c, r, a0, a1, n=170, k=17):
+        a = np.linspace(D(a0), D(a1), n); y = np.linspace(-1, 1, k); e = np.minimum(a-a[0], a[-1]-a)*r; w = .030*np.sqrt(np.clip(1-(1-np.clip(e/.030, 0, 1))**2, 0, 1))[:, None]+.0015; yy = y[None]*w; q = yy/.030; v = np.stack([c[0]+(r-.012*q**2)*np.cos(a)[:, None], yy, c[2]+(r-.012*q**2)*np.sin(a)[:, None]], -1).reshape(-1, 3); return v, [tuple(x) for x in grid_faces(n, k)]
+    o = add('fend_r', [fender(RW, R+.020, 20, 178)], 'paint', root); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .0026
+    o = add('fend_f', [fender(FW, R+.020, 28, 150)], 'paint', front); m = o.modifiers.new('s', 'SOLIDIFY'); m.thickness = .0026
     add('stays', [tube([RW+V(0, y*.046, 0), RW+V((R+.014)*math.cos(D(150)), y*.028, (R+.014)*math.sin(D(150)))], .0022, 6) for y in (1, -1)]+[tube([RW+V(0, y*.046, 0), RW+V((R+.014)*math.cos(D(100)), y*.028, (R+.014)*math.sin(D(100)))], .0022, 6) for y in (1, -1)], 'chrome', root)
     # fork
     cr = HEAD_B-STEER*.045; P = [tube([cr+V(0, -.036, 0), cr+V(0, .036, 0)], .012, 14), tube([HEAD_B-STEER*.05, HEAD_B-STEER*.0], .015, 14)]

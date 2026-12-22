@@ -1,5 +1,5 @@
 # crop.sh "SHOT:F:x,y,w,h ..." spp : pieces of the real 4K picture, graded -> scratchpad/pv/crop.png
-cd /home/user/Pelican2; S=/tmp/claude-0/s/515699210678/scratchpad/pv/crop; mkdir -p $S; rm -f $S/*.exr $S/*.log; i=0
+cd /home/user/Pelican2; S=/tmp/claude-0/s/515699210678/scratchpad/pv/crop; mkdir -p $S; rm -f $S/*.exr $S/*.log $S/*.png; i=0
 for t in $1; do IFS=: read s f c <<<"$t"; i=$((i+1)); mkdir -p $S/$i; CROP=$c blender -b -P film/render.py -- $s $f $f 3840 ${2:-48} $S/$i > $S/$i.log 2>&1; grep "FRAME\|Error" $S/$i.log; mv $S/$i/*.exr $S/${i}_$s.exr; done
 python3 - $S <<'P'
 import sys, glob, re, cv2, numpy as np, os; sys.path.insert(0,'film'); import post

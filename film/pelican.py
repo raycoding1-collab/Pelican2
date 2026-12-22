@@ -50,15 +50,36 @@ def feather_topo(N, nx, ny, seed=0, extra=None):
     u, v = np.meshgrid(np.linspace(0, 1, ny), along(nx)); uv = np.tile(np.stack([u, v], -1).reshape(-1, 2), (N, 1))
     rnd = np.repeat(np.random.default_rng(seed).random(N), nx*ny); return F, uv, rnd
 
+def foot_mesh():
+    """rigid webbed foot in foot space: three jointed toes with nails, a small heel spur and a thin scalloped web"""
+    parts, web = [], []; A = D(44)
+    def toe(a, L, r0, n=34):
+        t = np.linspace(0, 1, n); x = -.030+t*(math.cos(a)*L+.030); y = np.sin(a)*t*L*1.02; z = .0098*(1-.42*t)-.0075*t**3+.0026*(1-smooth(t, 0, .3)); kn = 1+.13*np.exp(-((t-.46)/.055)**2)+.12*np.exp(-((t-.74)/.05)**2)
+        r = r0*(1-.40*t)*kn*np.sqrt(np.clip(1-((t-.93)/.07)**2*(t > .93)*.97, 0, 1)); v, f = tube(np.stack([x, y, z], 1), r, 14, up=(0, 0, 1)); v = v*V(1, 1, 1); d = nrm(V(math.cos(a), math.sin(a), 0)); e = V(x[-1], y[-1], z[-1])
+        cl, cf = tube(catmull([e-d*.006+V(0, 0, .0016), e+d*.004+V(0, 0, .0014), e+d*.0105-V(0, 0, .0016)], 9), np.array([.0030, .0031, .0030, .0028, .0025, .0021, .0016, .0011, .0004])*r0/.0082, 10); return [((v, f), 1.), ((cl, cf), 2.)]
+    for a, L in ((A, .128), (0., .136), (-A, .128)):
+        for g, w in toe(a, L, .0082): parts.append(g); web.append(np.full(len(g[0]), w))
+    v, f = tube(catmull([V(-.020, 0, .008), V(-.036, 0, .006), V(-.047, 0, .002)], 12), .0066*np.sqrt(np.linspace(1, .04, 12)), 12); parts.append((v, f)); web.append(np.ones(len(v)))
+    nr, na = 26, 73; r = np.linspace(0, 1, nr)[:, None]; a = np.linspace(-1, 1, na)[None]; toe_ = np.abs(np.cos(a*np.pi)); edge = (.094+.026*toe_**2.5-.004*np.abs(a)); ang = a*A
+    X = -.030+r*(np.cos(ang)*edge+.030); Y = np.sin(ang)*r*edge*1.02; tt = r*edge/.13; zm = .0098*(1-.42*tt)-.0075*tt**3-.0034*(1-toe_**2)*np.sin(r*np.pi*.9)-.0010*np.sin(r*34+3*np.cos(a*6))*(1-toe_**2)*r; th = .0011+.0022*toe_**8
+    up, dn = np.stack([X, Y, zm+th], -1).reshape(-1, 3), np.stack([X, Y, zm-th], -1).reshape(-1, 3); q = grid_faces(nr, na); K = nr*na; rim = [[(nr-1)*na+j, (nr-1)*na+j+1, K+(nr-1)*na+j+1, K+(nr-1)*na+j] for j in range(na-1)]
+    parts.append((np.vstack([up, dn]), [tuple(x) for x in np.vstack([q, q[:, ::-1]+K, np.array(rim)])])); web.append(np.tile(np.broadcast_to(toe_**6, (nr, na)).ravel(), 2))
+    v, f = merge(parts); return v, f, np.concatenate(web)
+SAD_X, SAD_L = -.355, .265
+def seat(X):
+    """soft body on a hard saddle: whatever would sink into the leather is pressed up on top of it"""
+    x, y, z = X[..., 0], np.abs(X[..., 1]), X[..., 2]; u = np.clip((x-SAD_X)/SAD_L, 0, 1); w = .105*(1-smooth(u, .15, .75))+.020+.010*np.sin(u*np.pi); top = .655+.012*(1-u)**2-.010*np.sin(u*np.pi)+.012*smooth(u, .8, 1)-.040*np.minimum(y/w, 1)**3*(1-.3*u)+.009
+    m = (1-smooth(y, w+.004, w+.050))*smooth(x, SAD_X-.060, SAD_X-.006)*(1-smooth(x, SAD_X+SAD_L+.004, SAD_X+SAD_L+.060)); d = top-z; k = .012; lift = np.where(d > 5*k, d, k*np.log1p(np.exp(np.minimum(d/k, 6.)))); lift = np.where(d < -4*k, 0, lift); Z = X.copy(); Z[..., 2] += m*lift; return Z
+
 class Pelican:
     NT, NN, NS = 46, 46, 40          # torso rings, neck rings, sides
     RE = .0290                       # eye radius
-    browj = np.random.default_rng(12).uniform(-1, 1, (24, 3))      # every brow feather has its own mind
+    NB = 84; browj = np.random.default_rng(12).uniform(-1, 1, (84, 4))      # every brow feather has its own mind
     EYE = V(.031, .0385, .0175)
 
     def __init__(s, detail=1.0, seed=3):
         s.rng = np.random.default_rng(seed); s.detail = detail
-        s.R = s.NT+s.NN
+        s.R = s.NT+s.NN; s.foot0 = foot_mesh()
         P = {k: v for k, v in DEF.items()}; s._rest = None
         g = s.body_grid(P); s._rest = g
         C = g['C']; s.arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]); s.radr = g['rad']
@@ -225,15 +246,16 @@ class Pelican:
                 tt = np.linspace(0, 1, ne)[:, None]; el = ed+(top-ed)*tt**1.15; rr = r*np.where(tt < .02, 1.030, np.where(tt < .14, 1.095+.02*np.sin(np.pi*tt/.14), 1.085+.03*tt))
                 P = c+rr[..., None]*(np.cos(el)[..., None]*(np.cos(a)[None, :, None]*F+np.sin(a)[None, :, None]*S)+np.sin(el)[..., None]*U); sr_ = V(.076, .0600, .0625); wb = smooth(np.maximum(tt*np.ones_like(a), np.abs(a)[None]/D(92)*(tt > .10)), .80, 1.)[..., None]; P = P*(1-wb)+s.skull_fn(nrm(P/sr_))*1.012*wb; L.append(hp+P.reshape(-1, 3)@Rh.T)
             # brow tuft
-            nb = 24; q = np.linspace(-1, .80, nb); bt = D(p['btilt'+k]); lift = p['brow'+k]
-            base = c+U*(r*1.22+lift*.015-.0040*q[:, None]**2+np.sin(bt)*q[:, None]*.020)+F*(r*.45)+S*(q*.0200-.001)[:, None]
+            nb = s.NB; J = s.browj; q = np.clip(np.linspace(-1, .66, nb)+J[:, 3]*.06, -1, .70); row = (np.arange(nb) % 4-1.5)[:, None]; bt = D(p['btilt'+k]); lift = p['brow'+k]
+            base = c+U*(r*1.22+lift*.015-.0040*q[:, None]**2+np.sin(bt)*q[:, None]*.020+row*.00125*(1-.55*np.abs(q[:, None])))+F*(r*.45)+S*(q*.0200-.001)[:, None]
             sr = V(.076, .0600, .0625); dd = nrm(base/sr); base = s.skull_fn(dd)*1.012+nrm(dd/sr)*(.0010+.0016*np.exp(-(q[:, None]/.5)**2))   # hug the skull, ride over the eye
-            nn = nrm(nrm(dd/sr)+F*.25); out_ = nrm(-S-U*np.sin(bt)*1.0-F*.22); upw = np.cross(nn, out_); upw = nrm(upw*np.sign(upw@U)[:, None]); J = s.browj
-            dr = nrm(out_*.80+upw*(.42+.16*lift+.30*J[:, :1])+nn*(.20+.10*J[:, 1:2])); B.append((base, dr, nrm(nn-dr*np.sum(nn*dr, 1, keepdims=True))))
-        bb = [np.vstack([b[i] for b in B]) for i in range(3)]; m = len(bb[0]); LL = np.tile((.0150+.0060*np.cos(np.linspace(-1.2, 1.2, m//2)))*(1+.22*s.browj[:, 2]), 2)
-        bv = feathers(bb[0], bb[1], bb[2], LL, np.full(m, .0025), 7, 5, 'tuft', .30, -.10).reshape(2, -1, 3)
+            nn = nrm(nrm(dd/sr)+F*.25); out_ = nrm(-S-U*np.sin(bt)*1.0-F*.22); upw = np.cross(nn, out_); upw = nrm(upw*np.sign(upw@U)[:, None])
+            dr = nrm(out_*.80+upw*(.44+.16*lift+.10*row+.34*J[:, :1])+nn*(.24+.13*J[:, 1:2])); B.append((base, dr, nrm(nn-dr*np.sum(nn*dr, 1, keepdims=True))))
+        bb = [np.vstack([b[i] for b in B]) for i in range(3)]; m = len(bb[0]); LL = np.tile((.0128+.0062*np.cos(np.linspace(-1.35, 1.35, m//2)))*(1+.26*s.browj[:, 2]), 2)
+        x7 = np.array([0, .16, .34, .54, .74, .90, 1.]); pr = np.array([.55, .95, 1., .92, .70, .40, .08])*.00108; a5 = np.linspace(0, 2*np.pi, 5, endpoint=False); sd_ = nrm(np.cross(bb[2], bb[1]))      # round, tapering filaments: they read from every side
+        bv = (bb[0][:, None, None]+(LL[:, None]*x7)[..., None, None]*bb[1][:, None, None]+(LL[:, None]*.17*x7**2)[..., None, None]*bb[2][:, None, None]+pr[None, :, None, None]*(np.cos(a5)[None, None, :, None]*sd_[:, None, None]*1.25+np.sin(a5)[None, None, :, None]*bb[2][:, None, None])).reshape(2, -1, 3)
         for i, sd in enumerate((1, -1)):                      # the brow rides on top of eyelid and skull, it never sinks into them
-            c = s.EYE*V(1, sd, 1); lay = .0004*(np.repeat(np.arange(m//2), 35) % 3)[:, None]
+            c = s.EYE*V(1, sd, 1); lay = .0004*(np.repeat(np.arange(m//2), 35) % 4)[:, None]
             for _ in range(2):
                 e = bv[i]-c; d_ = np.linalg.norm(e, axis=1, keepdims=True); need = r*1.155+lay; bv[i] = np.where(d_ < need, c+e/d_*need, bv[i])
                 sk = nrm(bv[i]/V(.076, .0600, .0625)); w_ = s.skull_fn(sk)*1.03; short = np.linalg.norm(bv[i], axis=1, keepdims=True) < np.linalg.norm(w_, axis=1, keepdims=True); bv[i] = np.where(short, w_, bv[i])
@@ -287,15 +309,11 @@ class Pelican:
         else: pos, pit, yaw = np.asarray(ft[0], float), ft[1], ft[2]
         Rf = Rz(D(yaw))@Ry(-D(pit)); ank = pos+Rf@V(-.038, 0, .040); la, lb = .285, .285; dv = ank-H; d = np.linalg.norm(dv); d0 = min(d, (la+lb)*.995); u = dv/d
         kd = nrm(V(p['knee'], sd*(.35 if p['knee'] > 0 else .10), .25 if p['knee'] > 0 else .05)); h = nrm(kd-u*(kd@u)); x = (la*la-lb*lb+d0*d0)/(2*d0); K = H+u*x+h*math.sqrt(max(la*la-x*x, 0))
-        P = np.vstack([catmull([H, lerp(H, K, .5), K, lerp(K, ank, .5), ank], 25), ank+Rf@V(.010, 0, -.022)]); rr = np.interp(np.linspace(0, 1, 26), [0, .28, .45, .50, .56, .75, .93, 1], [.058, .036, .0165, .0175, .0145, .0115, .0135, .012])
-        lv, _ = tube(P, rr, 12)
-        nr, na = 14, 25; r = np.linspace(0, 1, nr)[:, None]; a = np.linspace(-1, 1, na)[None]; toe = np.abs(np.cos(a*np.pi)); ridge = toe**14
-        edge = .108+.026*toe**3-.012*np.abs(a)-.004; ang = a*D(44); X = -.030+r*(edge+.030); Y = np.sin(ang)*r*edge*1.02; Xf = -.030+r*(np.cos(ang)*edge+.030)
-        zt = .0045+ridge*(.0085*(1-.45*r))*smooth(r, 0, .25)+.014*(1-smooth(r, 0, .3))*np.exp(-(a/.5)**2)+.0025*(1-ridge)*np.sin(r*np.pi); drp = -.010*r**3*(1-.5*ridge)
-        top = np.stack([Xf, np.broadcast_to(Y, Xf.shape), zt+drp-.0], -1); bot = np.stack([Xf, np.broadcast_to(Y, Xf.shape), drp-.002+0*zt], -1)
-        fv = pos+np.vstack([top.reshape(-1, 3), bot.reshape(-1, 3)])@Rf.T
+        P = np.vstack([catmull([H, lerp(H, K, .5), K, lerp(K, ank, .5), ank], 41), ank+bezier(V(0, 0, 0), Rf.T@nrm(ank-K)*.016, V(.004, 0, -.030), V(.034, 0, -.0315), np.linspace(0, 1, 10)[1:])@Rf.T]); sl = np.linspace(0, 1, 41); rr = np.concatenate([np.interp(sl, [0, .28, .45, .50, .56, .75, .93, 1], [.058, .036, .0165, .0178, .0145, .0112, .0124, .0138]), np.interp(np.linspace(0, 1, 10)[1:], [0, .3, 1], [.0140, .0136, .0068])])
+        lv, _ = tube(P, rr, 18, up=lat, cap=False)            # reference axis sideways: a leg never points sideways, so it never twists
+        fv = pos+s.foot0[0]@Rf.T
         # feathered thigh
-        m = 70; q = s.tq[side]; i = q[:, 0]; Th = P[:13]; c = np.stack([np.interp(i, np.linspace(0, 1, 13), Th[:, k]) for k in range(3)], 1); T = nrm(K-H); e1 = nrm(np.cross(T, V(0, 1, .01))); e2 = np.cross(T, e1)
+        m = 70; q = s.tq[side]; i = q[:, 0]; Th = P[:21]; c = np.stack([np.interp(i, np.linspace(0, 1, 21), Th[:, k]) for k in range(3)], 1); T = nrm(K-H); e1 = nrm(np.cross(T, V(0, 1, .01))); e2 = np.cross(T, e1)
         rd = np.cos(q[:, 1:2])*e1+np.sin(q[:, 1:2])*e2; tr = np.interp(i, [0, .5, .92], [.056, .040, .020])[:, None]
         tv = feathers(c+rd*tr, T+rd*.16, rd, q[:, 2], q[:, 2]*.30, 6, 5, 'contour', .3, .12)
         return lv, fv, tv
@@ -317,7 +335,7 @@ class Pelican:
 
     # ------------------------------------------------------------ whole bird
     def pose(s, **kw):
-        p = dict(DEF); p.update(kw); g = s.body_grid(p); X = g['X']; N = s.grid_normals(X); Rh, hp = s.head_frame(p); o = {}
+        p = dict(DEF); p.update(kw); g = s.body_grid(p); X = g['X']; X = seat(X) if p.get('seat', p['footL'] is None or p['footR'] is None) else X; g['X'] = X; N = s.grid_normals(X); Rh, hp = s.head_frame(p); o = {}
         o['skin'] = X.reshape(-1, 3); ruf = p['ruffle']
         P = s.sample(X, s.b_r, s.b_ph); Nn = nrm(s.sample(N, s.b_r, s.b_ph)); ax = g['T'][0]; o['coat'] = P+Nn*(s.b_off+s.b_ruf*ruf*.45)[:, None]-ax*s.b_over[:, None]
         P = s.sample(X, s.f_r, s.f_ph); Nn = nrm(s.sample(N, s.f_r, s.f_ph)); o['fuzz'] = np.vstack([P+Nn*(s.f_off+s.f_ruf*ruf*.6)[:, None], hp+(s.hf+s.hf_lift*ruf*.6)@Rh.T])
@@ -336,11 +354,10 @@ class Pelican:
         k = len(s.eye_v); T['eye'] = dict(f=np.vstack([s.eye_f, s.eye_f+k]), a=dict(loc=np.vstack([s.eye_u, s.eye_u]), side=np.repeat([1., -1.], k)))
         lf = grid_faces(12, 33); T['lids'] = dict(f=np.vstack([lf+i*396 for i in range(4)]), a=dict(t=np.tile(np.repeat(np.linspace(0, 1, 12), 33), 4)))
         def ft(N, nx, ny, dark, seed): F, uv, r = feather_topo(N, nx, ny, seed); return dict(f=F, uv=uv, a=dict(rnd=r, dark=np.repeat(np.broadcast_to(dark, (N,)), nx*ny).astype(float)))
-        T['brow'] = ft(48, 7, 5, .82, 1); T['crest'] = ft(26, 10, 3, 0., 2); f = s.wf; b = f[:, 7] == 1
+        T['brow'] = ft(2*s.NB, 7, 5, .82, 1); T['brow']['f'] = (grid_faces(7, 5, True)[None]+np.arange(2*s.NB)[:, None, None]*35).reshape(-1, 4); T['crest'] = ft(26, 10, 3, 0., 2); f = s.wf; b = f[:, 7] == 1
         T['flight'] = ft(2*b.sum(), 12, 5, np.tile(f[b, 5], 2), 3); T['covert'] = ft(2*(~b).sum(), 7, 5, np.tile(f[~b, 5], 2), 4); T['finger'] = ft(8, 9, 5, .75, 5); T['armcoat'] = ft(2*len(s.af), 6, 4, 0., 8)
         ta = grid_faces(31, 12, True); T['arm'] = dict(f=np.vstack([ta, ta+31*12])); T['tail'] = ft(15, 9, 5, .35, 6); T['thigh'] = ft(180, 6, 5, 0., 7)
-        tl = grid_faces(26, 12, True); T['leg'] = dict(f=np.vstack([tl, tl+26*12]), a=dict(t=np.tile(np.repeat(np.linspace(0, 1, 26), 12), 2)))
-        q = grid_faces(14, 25); fs = np.vstack([q, q[:, ::-1]+350]); e = [[(13*25+j), 13*25+j+1, 350+13*25+j+1, 350+13*25+j] for j in range(24)]+[[i*25+25, i*25, 350+i*25, 350+i*25+25] for i in range(13)]+[[i*25+24, i*25+49, 350+i*25+49, 350+i*25+24] for i in range(13)]
-        fs = np.vstack([fs, np.array(e)]); web = np.tile(np.broadcast_to(np.abs(np.cos(np.linspace(-1, 1, 25)*np.pi))**6, (14, 25)).ravel(), 2); T['foot'] = dict(f=np.vstack([fs, fs+700]), a=dict(web=np.tile(web, 2)))
+        tl = grid_faces(50, 18, True); T['leg'] = dict(f=np.vstack([tl, tl+50*18]), a=dict(t=np.tile(np.repeat(np.concatenate([np.linspace(0, .96, 41), np.linspace(.965, 1, 9)]), 18), 2)))
+        fv, ff, fw = s.foot0; ff = [tuple(q) for q in ff]; T['foot'] = dict(f=ff+[tuple(int(i)+len(fv) for i in q) for q in ff], a=dict(web=np.tile(fw, 2)))
         w = grid_faces(73, 14, True); w = np.where(w >= 72*14, w-72*14, w); uvw = np.stack([np.repeat(np.arange(72)/72., 14), np.tile(np.arange(14)/14., 72)], -1); T['scarf'] = dict(f=np.vstack([w, w+72*14]), uv=np.tile(uvw, (2, 1)))
         return T

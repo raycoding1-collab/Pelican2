@@ -56,7 +56,7 @@ def rogue(frames, x, y0, H, t0, t1, wm, L=34., seed=2, trav=0., glow=.55):
 def mist(frames, P0, v0, bt, sz, life=1.1, amt=.30, col=(.62, .72, .75), g=2.2, emit=.05):
     """soft spray clouds: fresnel-faded balls with broken-up alpha"""
     from crab import sph
-    def b(nt, bs): lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = nt.m('POWER', nt.m('SUBTRACT', 1., lw.outputs['Facing']), 2.); nz = nt.rng(nt.noise(nt.geo('Position'), 2.4, 7., .66), .30, .72); nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', nt.m('MULTIPLY', f, nz), amt))
+    def b(nt, bs): lw = nt.t.nodes.new('ShaderNodeLayerWeight'); lw.inputs[0].default_value = .5; f = nt.m('SUBTRACT', 1., lw.outputs['Facing']); p = nt.geo('Position'); nz = nt.m('ADD', nt.m('MULTIPLY', nt.noise(p, 1.5, 9., .68), .65), nt.m('MULTIPLY', nt.noise(p, 5.5, 7., .7), .35)); w = nt.rng(nt.m('ADD', f, nt.m('MULTIPLY', nt.m('SUBTRACT', nz, .5), 3.4)), .55, 1.75, 0., 1., True); nt.set(bs.inputs['Alpha'], nt.m('MULTIPLY', nt.m('MULTIPLY', w, nt.rng(f, .04, .55, 0., 1., True)), amt*1.5))
     m = material('mist', b, Base_Color=col, Roughness=1., Specular_IOR_Level=0., Emission_Color=(*col, 1), Emission_Strength=emit); bv, bf = sph((0, 0, 0), (1, 1, .85), 12, 18)
     def fn(f): k = np.maximum(0, (f-bt)/24.); a = np.clip(k/life, 0, 1); return P0+v0*k[:, None]-V(0, 0, g)*(k*k)[:, None], None, np.where((k > 0) & (a < 1), sz*(.4+2.2*a**.7)*np.minimum(1, (1-a)*4), 1e-4)
     o = particles('mist', frames, fn, bv, bf, m); o.visible_shadow = False; return o

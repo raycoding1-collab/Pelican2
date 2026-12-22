@@ -269,7 +269,7 @@ def apply_fog(p, skip=()):
             if q.type == 'EMISSION': return True
             if q.type == 'BSDF_PRINCIPLED': e, c_ = q.inputs['Emission Strength'], q.inputs['Emission Color']; return bool(e.links) or (e.default_value > .5 and (bool(c_.links) or max(c_.default_value[:3]) > 0))
             return False
-        if not any(lit(q) for q in m.node_tree.nodes): m.cycles.emission_sampling = 'NONE'
+        if m.name.startswith('roguew') or not any(lit(q) for q in m.node_tree.nodes): m.cycles.emission_sampling = 'NONE'
         n = m.node_tree.nodes.new('ShaderNodeGroup'); n.node_tree = g
         m.node_tree.links.new(src, n.inputs[0]); m.node_tree.links.new(n.outputs[0], out.inputs['Surface'])
 
