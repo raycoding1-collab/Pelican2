@@ -178,12 +178,12 @@ OCTA = (np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0
 def euler_mats(a):
     cx, cy, cz = np.cos(a).T; sx, sy, sz = np.sin(a).T
     return np.stack([np.stack([cy*cz, sx*sy*cz-cx*sz, cx*sy*cz+sx*sz], -1), np.stack([cy*sz, sx*sy*sz+cx*cz, cx*sy*sz-sx*cz], -1), np.stack([-sy, sx*cy, cx*cy], -1)], 1)
-def snowfall(frames, center, box_, n, vel=(-.4, .2, -1.1), size=(.004, .011), swirl=.25, seed=5, mat=None, emit=0.):
-    """periodic box of flakes around `center(f)`"""
+def snowfall(frames, center, box_, n, vel=(-.4, .2, -1.1), size=(.004, .011), swirl=.25, seed=5, mat=None, emit=0., lens=None):
+    """periodic box of flakes around `center(f)`; none within `lens` = (camera position, radius)"""
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); ph = rng.random((n, 3))*6.28; sz = rng.uniform(*size, n); vk = rng.uniform(.7, 1.3, n)[:, None]; bx = np.asarray(box_, float); vel = np.asarray(vel, float)
     def fn(f):
         t = f/FPS; q = p0*bx+vel*vk*t+swirl*np.sin(ph+t*np.array([1.3, 1.7, .9])*1.6); c = np.asarray(center(f) if callable(center) else center, float); q = (q-c+bx/2) % bx+c-bx/2
-        e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sz*smooth(e, 0, .03)
+        e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sz*smooth(e, 0, .03)*(1. if lens is None else np.linalg.norm(q-np.asarray(lens[0]), axis=1) > lens[1])
     m = mat or material('flake', None, Base_Color=(.95, .96, 1.), Roughness=.6, Emission_Color=(.8, .88, 1., 1), Emission_Strength=emit); return particles('snow', frames, fn, OCTA[0], OCTA[1], m)
 def rainfall(frames, center, box_, n, vel=(-1.5, .5, -9.), length=.16, r=.0011, seed=8, mat=None):
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); bx = np.asarray(box_, float); vel = np.asarray(vel, float); d = nrm(vel); a = nrm(np.cross(d, (0, 1, .1))); b = np.cross(d, a); bv = np.array([a*r, (-.5*a+.866*b)*r, (-.5*a-.866*b)*r]); bv = np.vstack([bv-d*length/2, bv+d*length/2]); sk = rng.uniform(.6, 1.25, n)

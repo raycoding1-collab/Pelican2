@@ -47,7 +47,7 @@ def S28(c):
 def S29(c):
     """The wave arrives."""
     R = Ride(lambda f: 26.+2.6*f/24., storm.path, gear=2., wob_amp=.12); st = lambda f: R.state(f)[0]['root']; X = R.s(14); hit = 13
-    W = storm.build(c.fr, hits=((3, .7),), wave=3.0, rain=7000, rc=lambda f: V(X, -.8, storm.DECK+1.4)); c.fog = W['fog']; storm.rogue(c.fr, X-.6, 9.6, 11.0, -34, 17, W['M']['water'], L=40., trav=3.2, seed=5, glow=.7)
+    W = storm.build(c.fr, hits=((3, .7),), wave=3.0, rain=7000, rc=lambda f: V(X, -.8, storm.DECK+1.4)); c.fog = W['fog']; storm.rogue(c.fr, X-.6, 9.6, 11.0, -34, 17, W['M']['water'], L=40., trav=3.2, seed=5, glow=.7, dull=1.)
     def fn(f):
         q, cr, M = R.state(f); p = R.body(f, cr, .6, 18.); k = float(smooth(f, hit-2, hit+6)); face(p, f, (), **EMO['shock']); d = float(smooth(f, 4, hit)); p['lidL'] = p['lidR'] = lerp(.1, 1.1, d); p['lowL'] = p['lowR'] = lerp(0, .7, d); p['hyaw'] = 40*(1-d); p['hpitch'] = -16*d; p['head'] = p['head']+V(-.04, -.03, -.16*d)
         q = dict(q); M2 = q['root'].copy(); M2[:3, :3] = M2[:3, :3]@Rx(D(34*k)); M2[:3, 3] += V(0, -1.3*k, .12*k); q['root'] = M2; return dict(pose=p, wind=V(-4., -11., .5), crab=dict(out=0.), **q)
