@@ -109,7 +109,7 @@ def dawn_ride(c, s, **k):
 @shot('finale')
 def S34(c):
     R, st, W = dawn_ride(c, lambda f: -34.)
-    def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, .3); face(p, f, (), **EMO['fierce']); k = float(smooth(f, 2, 7)); b = math.exp(-((f-7.5)/1.6)**2); p['gripL'] = DEF['gripL']+V(-.05, .06, .11)*(1-k)-V(0, 0, .004*b); p['gripR'] = DEF['gripR']; return dict(pose=p, wind=V(-3., .6, .2), crab=dict(out=.2+.8*float(smooth(f, 8, 12)), look=-.4), **q)
+    def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, .3); face(p, f, (), **EMO['fierce']); k = float(smooth(f, 2, 7)); o = float(smooth(f, 8, 11)); tip = (.013+.009*float(smooth(f, 7.5, 9.5)))*(1-float(smooth(f, 11, 14))); b = math.exp(-((f-7.5)/1.6)**2); p['gripL'] = DEF['gripL']+V(-.05, .06, .11)*(1-k)-V(0, 0, .004*b); p['gripR'] = DEF['gripR']; return dict(pose=p, wind=V(-3., .6, .2), crab=dict(out=.2+.8*o, look=-.4, dome=tip, lift=-.010*(1-float(smooth(f, 9, 13)))), **q)
     c.actor(fn, fine=2); Cam(50, 2.8).bake(c.fr, lambda f: rel(st(f), V(.78, .72, 1.00+.001*f)), lambda f: rel(st(f), V(.25, .18, .82)), shake=.7, focus=lambda f: rel(st(f), V(.262, .19, .83)))
 @shot('finale')
 def S35(c):
