@@ -1,14 +1,16 @@
 {
-"name": "fix5",
+"name": "fix6",
 "width": 3840,
 "spp": 24,
 "jobs": 20,
 "exr": true,
 "queue": true,
-"minutes": 22,
+"minutes": 35,
 "setup": 110,
 "os": "windows-11-arm",
 "items": [
-"S34:1-15"
+"S12:1-60",
+"S13:1-30",
+"F2:1-15"
 ]
 }

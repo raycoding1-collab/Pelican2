@@ -24,12 +24,12 @@ def S12(c):
         q, cr, M = R.state(f); o = float(smooth(f, 14, 26)*(1-smooth(f, 52, 60))); p = R.body(f, cr, 1.-.6*o, -7*o); face(p, f, (9,), **emo(f, [(1, 'neutral'), (12, 'joy')], 8))
         fl = .5+.5*math.sin(f*.33); p['wingL'] = p['wingR'] = [('grip', 1-o+1e-3), ('spread', o), ('up', o*.35*fl)] if o > 0 else 'grip'; p['flap'] = .4*math.cos(f*.33)*o; p['head'] = p['head']+V(-.02*o, 0, .035*o); p['hpitch'] = lerp(-8, 14, o); p['jaw'] = 9*o; p['lidL'] = p['lidR'] = lerp(p['lidL'], .78, float(smooth(f, 26, 34)*(1-smooth(f, 46, 52)))); return dict(pose=p, wind=-M[:3, 0]*7.+V(0, .6, .7), crab=dict(out=1., claw=.9*o, look=.2, ph=f*.5), **q)
     c.actor(fn); st = lambda f: R.state(f)[0]['root']
-    follow(st, c.fr, V(2.2, 2.6, 2.1), 120, (1., .80, .58), V(.05, 0, 1.1), 1.8); Cam(36, 3.5).bake(c.fr, lambda f: rel(st(f), V(1.05, 3.35, .90)), lambda f: rel(st(f), V(.16, 0, 1.03)), shake=.9, sfreq=.09, focus=lambda f: rel(st(f), V(.05, .1, 1.3)))
+    follow(st, c.fr, V(2.2, 2.6, 2.1), 120, (1., .80, .58), V(.05, 0, 1.1), 1.8); Cam(36, 3.5).bake(c.fr, lambda f: rel(st(f), V(1.05, 3.35, .90)), lambda f: rel(st(f), V(.16, 0, 1.03)), shake=.9, sfreq=.09, focus=lambda f: rel(st(f), V(.05, .1, 1.3))); clear_view(c.n, 'grass', 2.4, .52)
 @shot('coast')
 def S13(c):
     R = coast_ride(c, 6.4, 60.); W = coast.build(c.fr, 20, 140, gx=(45, 90), grass=60000); c.fog = W['fog']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.2); return dict(pose=p, wind=-M[:3, 0]*7., **q)
-    c.actor(fn); st = lambda f: R.state(f)[0]['root']; Cam(42, 3.2).bake(c.fr, lambda f: rel(st(f), V(.62, -1.18, .24)), lambda f: rel(st(f), V(-.03, -.05, .33)), shake=1.3, sfreq=.14, focus=lambda f: rel(st(f), V(.03, -.12, .28)))
+    c.actor(fn); st = lambda f: R.state(f)[0]['root']; Cam(42, 3.2).bake(c.fr, lambda f: rel(st(f), V(.62, -1.18, .24)), lambda f: rel(st(f), V(-.03, -.05, .33)), shake=1.3, sfreq=.14, focus=lambda f: rel(st(f), V(.03, -.12, .28))); clear_view(c.n, 'grass', 1.0, .52)
 @shot('coast')
 def F1(c):
     R = coast_ride(c, 9., 84.); W = coast.build(c.fr, 40, 170, gx=(80, 120), grass=60000); c.fog = W['fog']
@@ -75,7 +75,7 @@ def S17(c):
 def F2(c):
     R = Ride(cruise(9., 0, 40.), desert.path, gear=3.4); W = desert.build(c.fr, dust=lambda f: V(R.s(f)-.5, -.8, .10), xr=(20, 110)); c.fog = W['fog']; st = lambda f: R.state(f)[0]['root']
     def fn(f): q, cr, M = R.state(f); p = R.body(f, cr, 1.3, 16.); face(p, f, (), **EMO['fierce']); return dict(pose=p, wind=V(-7.5, 5.2, -2.6), crab=dict(out=.8), **q)
-    c.actor(fn, rolling=True); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.50, -1.62, .36)), lambda f: rel(st(f), V(1.0, .25, 1.24)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8)))
+    c.actor(fn, rolling=True); Cam(20, 5.).bake(c.fr, lambda f: rel(st(f), V(-1.50, -1.62, .36)), lambda f: rel(st(f), V(1.0, .25, 1.24)), roll=6, shake=1.8, sfreq=.2, focus=lambda f: rel(st(f), V(-.2, 0, .8))); clear_view(c.n, 'sage', 1.5, .42)
 
 # ------------------------------------------------------------------ city
 def headlamp(c, st, fr, e=60, spread=38, beam=True, col=(1., .74, .42), length=6.5, k=.30):

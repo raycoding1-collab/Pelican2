@@ -107,10 +107,13 @@ class Cam:
     def bake(s, frames, pos, tgt, roll=0., shake=0., focus=None, lens=None, seed=1, sfreq=.055):
         """pos,tgt: f->vec. Hand-held feel is layered low-frequency noise."""
         fr = list(frames); Ms = []; L = []; Fo = []
-        for f in fr:
+        def view(f):
             p = np.asarray(pos(f), float); t = np.asarray(tgt(f), float); d = np.linalg.norm(t-p); k = shake(f) if callable(shake) else shake
             n = np.array([fbm1(f*sfreq, seed+i*11, 4) for i in range(6)]); p = p+n[:3]*k*.5*min(d*.04, .3); t = t+n[3:]*k*d*.045
-            q = (mathutils.Vector((t-p).tolist())).to_track_quat('-Z', 'Y'); r = roll(f) if callable(roll) else roll; q = q@mathutils.Quaternion((0, 0, 1), D(r+n[0]*k*1.2)); M = np.eye(4); M[:3, :3] = np.array(q.to_matrix()); M[:3, 3] = p; Ms.append(M)
+            q = (mathutils.Vector((t-p).tolist())).to_track_quat('-Z', 'Y'); r = roll(f) if callable(roll) else roll; q = q@mathutils.Quaternion((0, 0, 1), D(r+n[0]*k*1.2)); M = np.eye(4); M[:3, :3] = np.array(q.to_matrix()); M[:3, 3] = p; return M, p
+        s.view = view; s.lens = lens or (lambda f: s.c.lens)
+        for f in fr:
+            M, p = view(f); Ms.append(M)
             if lens: L.append(lens(f))
             if focus: Fo.append(np.linalg.norm(np.asarray(focus(f), float)-p) if np.ndim(focus(f)) else focus(f))
         from rig import key_matrix, key_scalar
@@ -181,6 +184,20 @@ def euler_mats(a):
 def lens_zone(r):
     """a clear zone that travels with the camera baked last"""
     M = Cam.last.M; lo, hi = min(M), max(M); return lambda f: M[min(max(f, lo), hi)][:3, 3], r
+def clear_view(n, prefix, depth, hmax, spread=.32, margin=.05):
+    """no tuft of `prefix` stands between the camera baked last and its subject: those that reach into the picture nearer than `depth` metres are sunk into the ground.
+    Looks at all n frames of the shot, so every separately rendered piece gets the same grass."""
+    c = Cam.last; tot = 0; vw = [(c.view(f)[0], c.lens(f)/36) for f in range(0, n+2)]; hv = 1608/3840/2
+    off = np.array([(a, b, t) for a in (-1, 0, 1) for b in (-1, 0, 1) for t in np.linspace(.1, 1, 9)])*(spread, spread, hmax)
+    for o in [o for o in bpy.data.objects if o.name.startswith(prefix+'_')]:
+        m = len(o.data.vertices); co = np.zeros(m*3, np.float32); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3); at = o.data.attributes['scl']; sc = np.zeros(m, np.float32); at.data.foreach_get('value', sc); bad = np.zeros(m, bool)
+        for M, L in vw:
+            i = np.where((np.linalg.norm(co[:, :2]-M[:2, 3], axis=1) < depth+1.2) & ~bad)[0]
+            if not len(i): continue
+            Z = (co[i, None]+off[None]*sc[i, None, None]-M[:3, 3])@M[:3, :3]; d = -Z[..., 2]; dd = np.maximum(d, .02)
+            bad[i] |= (((d > .02) & (d < depth) & (abs(Z[..., 0])/dd*L < .5+margin) & (abs(Z[..., 1])/dd*L < hv+margin)) | (np.linalg.norm(Z, axis=2) < .22)).any(1)
+        sc[bad] = 1e-3; at.data.foreach_set('value', sc); o.data.update(); tot += int(bad.sum())
+    print('CLEAR', prefix, tot, 'tufts', flush=True)
 def snowfall(frames, center, box_, n, vel=(-.4, .2, -1.1), size=(.004, .011), swirl=.25, seed=5, mat=None, emit=0., lens=None):
     """periodic box of flakes around `center(f)`; none within `lens` = (camera position fn, radius)"""
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); ph = rng.random((n, 3))*6.28; sz = rng.uniform(*size, n); vk = rng.uniform(.7, 1.3, n)[:, None]; bx = np.asarray(box_, float); vel = np.asarray(vel, float)
