@@ -178,17 +178,26 @@ OCTA = (np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0
 def euler_mats(a):
     cx, cy, cz = np.cos(a).T; sx, sy, sz = np.sin(a).T
     return np.stack([np.stack([cy*cz, sx*sy*cz-cx*sz, cx*sy*cz+sx*sz], -1), np.stack([cy*sz, sx*sy*sz+cx*cz, cx*sy*sz-sx*cz], -1), np.stack([-sy, sx*cy, cx*cy], -1)], 1)
+def lens_zone(r):
+    """a clear zone that travels with the camera baked last"""
+    M = Cam.last.M; lo, hi = min(M), max(M); return lambda f: M[min(max(f, lo), hi)][:3, 3], r
 def snowfall(frames, center, box_, n, vel=(-.4, .2, -1.1), size=(.004, .011), swirl=.25, seed=5, mat=None, emit=0., lens=None):
-    """periodic box of flakes around `center(f)`; none within `lens` = (camera position, radius)"""
+    """periodic box of flakes around `center(f)`; none within `lens` = (camera position fn, radius)"""
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); ph = rng.random((n, 3))*6.28; sz = rng.uniform(*size, n); vk = rng.uniform(.7, 1.3, n)[:, None]; bx = np.asarray(box_, float); vel = np.asarray(vel, float)
     def fn(f):
         t = f/FPS; q = p0*bx+vel*vk*t+swirl*np.sin(ph+t*np.array([1.3, 1.7, .9])*1.6); c = np.asarray(center(f) if callable(center) else center, float); q = (q-c+bx/2) % bx+c-bx/2
-        e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sz*smooth(e, 0, .03)*(1. if lens is None else np.linalg.norm(q-np.asarray(lens[0]), axis=1) > lens[1])
+        e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sz*smooth(e, 0, .03)*(1. if lens is None else np.linalg.norm(q-np.asarray(lens[0](f)), axis=1) > lens[1])
     m = mat or material('flake', None, Base_Color=(.95, .96, 1.), Roughness=.6, Emission_Color=(.8, .88, 1., 1), Emission_Strength=emit); return particles('snow', frames, fn, OCTA[0], OCTA[1], m)
-def rainfall(frames, center, box_, n, vel=(-1.5, .5, -9.), length=.16, r=.0011, seed=8, mat=None):
+def rainfall(frames, center, box_, n, vel=(-1.5, .5, -9.), length=.16, r=.0011, seed=8, mat=None, lens=None):
+    """periodic box of streaks around `center(f)`; none that pass within `lens` = (camera position fn, radius)"""
     rng = np.random.default_rng(seed); p0 = rng.random((n, 3)); bx = np.asarray(box_, float); vel = np.asarray(vel, float); d = nrm(vel); a = nrm(np.cross(d, (0, 1, .1))); b = np.cross(d, a); bv = np.array([a*r, (-.5*a+.866*b)*r, (-.5*a-.866*b)*r]); bv = np.vstack([bv-d*length/2, bv+d*length/2]); sk = rng.uniform(.6, 1.25, n)
     def fn(f):
-        c = np.asarray(center(f) if callable(center) else center, float); q = p0*bx+vel*sk[:, None]*f/FPS; q = (q-c+bx/2) % bx+c-bx/2; e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); return q, None, sk*(e > .02)
+        c = np.asarray(center(f) if callable(center) else center, float); q = p0*bx+vel*sk[:, None]*f/FPS; q = (q-c+bx/2) % bx+c-bx/2; e = np.min(np.minimum(q-(c-bx/2), c+bx/2-q)/bx, axis=1); k = sk*(e > .02)
+        if lens is not None:
+            o = np.asarray(lens[0](f))-q; s = np.clip(o@d, -length, length+.2); k = k*(np.linalg.norm(o-s[:, None]*d, axis=1) > lens[1])
+            # a drop that jumps to the other side of the box must not be seen sweeping across
+            cell = lambda g: np.floor((p0*bx+vel*sk[:, None]*g/FPS-np.asarray(center(g) if callable(center) else center, float)+bx/2)/bx); j = cell(f); k = k*np.all(j == cell(f-1), axis=1)*np.all(j == cell(f+1), axis=1)
+        return q, None, k
     m = mat or material('rain', None, Base_Color=(.8, .85, .9), Roughness=.05, Transmission_Weight=.0, Alpha=.32, Specular_IOR_Level=1., Emission_Color=(.6, .7, .85, 1), Emission_Strength=.03); o = particles('rain', frames, fn, bv, [(0, 1, 4, 3), (1, 2, 5, 4), (2, 0, 3, 5)], m); o.visible_shadow = o.visible_diffuse = False; return o      # glassy threads: seen and mirrored, but they do not shade the scene
 
 # ---------------------------------------------------------------- props

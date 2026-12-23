@@ -116,7 +116,7 @@ def S08(c):
     o = mesh_obj('bellcap', cap(1), fc, csm); rig.attach_cache(o, np.array([cap(f) for f in c.fr]), c.fr[0])
     d = nrm(V(-.52, -1.0, .34)); Cam(85, 3.6).bake(c.fr, moving(bell+d*.86, bell+d*.62, 105), lambda f: bell+V(0, 0, .008), shake=.25, focus=lambda f: bell+d*.026+V(0, 0, .004))
     L = keyarea(bell+V(1.6, -2.6, 1.0), 0, (1., .86, .62), bell, .35); anim_light(L, c.fr, [88*math.exp(-((f-32)/9.)**2)+15 for f in c.fr]); keyarea(bell+V(-.9, .7, .9), 9, (.45, .62, 1.), bell, .6)
-    snowfall(c.fr, bell+V(0, -.1, .1), (1.5, 1.5, 1.2), 420, (-.25, .1, -.62), (.0014, .0036), .10, emit=.02, lens=(bell+d*.86, .13)); snowfall(c.fr, bell+V(0, 3., .6), (6, 5, 4), 2600, (-.3, .1, -.8), (.004, .009), .2, 11, emit=.02)
+    snowfall(c.fr, bell+V(0, -.1, .1), (1.5, 1.5, 1.2), 420, (-.25, .1, -.62), (.0014, .0036), .10, emit=.02, lens=lens_zone(.135)); snowfall(c.fr, bell+V(0, 3., .6), (6, 5, 4), 2600, (-.3, .1, -.8), (.004, .009), .2, 11, emit=.02)
 
 @shot('night')
 def S09(c):
@@ -130,7 +130,7 @@ def S09(c):
     c.actor(fn); snowcap(c, fn, H['M']['snow']); tgt = lambda f: head_pt(*pose(f), loc=(.10, 0, 0)); F = V(math.cos(hd), math.sin(hd), 0); Sx = V(-F[1], F[0], 0)
     Cam(50, 2.6).bake(c.fr, lambda f: at+F*1.42-Sx*.30+V(0, 0, .73), lambda f: lerp(tgt(30), tgt(f), .55)-V(0, 0, .015), shake=.45, focus=lambda f: head_pt(*pose(f), loc=(.055, -.03, .015)))
     keyarea(at+F*1.0-Sx*1.3+V(0, 0, 1.75), 24, (1., .68, .36), at+V(0, 0, .95), .45); keyarea(at-F*1.3+Sx*.9+V(0, 0, 1.5), 15, (.42, .58, 1.), at+V(0, 0, .95), .7)
-    snowfall(c.fr, at+F*.3+V(0, 0, .9), (3, 3, 2.4), 1500, (-.3, .12, -.75), (.002, .0055), .15, emit=.02); snowfall(c.fr, at-F*6+V(0, 0, 2), (10, 10, 6), 5000, (-.3, .1, -.8), (.006, .013), .2, 12, emit=.02)
+    snowfall(c.fr, at+F*.3+V(0, 0, .9), (3, 3, 2.4), 1500, (-.3, .12, -.75), (.002, .0055), .15, emit=.02, lens=lens_zone(.09)); snowfall(c.fr, at-F*6+V(0, 0, 2), (10, 10, 6), 5000, (-.3, .1, -.8), (.006, .013), .2, 12, emit=.02)
 
 @shot('morning')
 def S10(c):

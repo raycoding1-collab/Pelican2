@@ -32,7 +32,7 @@ def S27(c):
 def S28(c):
     """The storm takes the feather."""
     R = Ride(cruise(2.4, 0, 24.), storm.path, gear=1.9, wob_amp=.16); st = lambda f: R.state(f)[0]['root']; rip = 13
-    W = storm.build(c.fr, hits=((rip-1, .8),), wave=3.0, rain=8000, rc=lambda f: rel(st(f), V(.7, 0, 1.2)), wind=(-9, 3.5, -7.)); c.fog = W['fog']
+    W = storm.build(c.fr, hits=((rip-1, .8),), wave=3.0, rain=8000, rc=lambda f: rel(st(f), V(.7, 0, 1.2)), wind=(-9, 3.5, -7.), lens=(lambda f: rel(st(f), V(1.98, -.79, 1.04)), 1.05)); c.fog = W['fog']
     def fn(f):
         q, cr, M = R.state(f); r = float(smooth(f, rip+2, rip+11)); p = R.body(f, cr, lerp(1.7, .5, r), 14-16*r); face(p, f, (6,), **emo(f, [(1, 'strain'), (rip, 'shock'), (rip+17, 'grief')], 5)); p['hyaw'] = lerp(0, 58, r); p['hpitch'] = lerp(-14, 20, r); p['jaw'] = 13*r; p['head'] = p['head']+V(-.05*r, .05*r, .05*r)
         if r > 0: p['wingL'] = [('grip', 1-r+1e-3), ('wave', r), ('spread', .5*r)]
