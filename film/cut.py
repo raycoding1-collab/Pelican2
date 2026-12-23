@@ -1,7 +1,7 @@
 """The cut: timeline frames [A, B) -> graded, titled, letterboxed video segment.
    cut.py SRC OUT A B WIDTH [hevc|h264|preview] [step]      SRC holds SHOT_0001.exr (or graded .jpg for the animatic)"""
 import sys, os, re, glob, subprocess, numpy as np, cv2, math
-from multiprocessing import Pool
+import multiprocessing
 H_ = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H_)
 from timeline import EDIT, starts
 import post, titles
@@ -48,7 +48,7 @@ def run(src, outs, A, B, W, step=1, procs=None):
     """outs: {path: codec}; one grading pass feeds every encoder"""
     ps = []; deep = any(ENC[c][0] for c in outs.values())
     for o, c in outs.items(): ps.append(subprocess.Popen(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb48le' if deep else 'rgb24', '-s', f'{W}x{W*9//16//2*2}', '-r', '24', '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=lanczos+accurate_rnd+full_chroma_int:sws_dither=ed']+ENC[c][1].split()+['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', o], stdin=subprocess.PIPE))
-    with Pool(procs or os.cpu_count(), initializer=cv2.setNumThreads, initargs=(1,)) as P:
+    with multiprocessing.get_context('fork').Pool(procs or os.cpu_count(), initializer=cv2.setNumThreads, initargs=(1,)) as P:
         for i, b in enumerate(P.imap(frame, [(t, src, W, step, deep) for t in range(A, B)], 1)):
             for p in ps: p.stdin.write(b)
             if i % 60 == 0: print('frame', A+i, flush=True)
